@@ -18,6 +18,7 @@ struct SidebarView: View {
                 .opacity(1 - Double(abs(shift) / Tela.lado.deslize) * 0.7)
                 .clipped()
                 .padding(.top, 6)
+            LiveStack(model: model)
             SidebarFooter(model: model)
         }
         .frame(width: Tela.lado.largura)
@@ -250,7 +251,8 @@ private struct Tile: View {
     var body: some View {
         let tab = model.tab(showing: pin.id)
         let active = tab != nil && tab?.id == model.strip.activeID
-        let name = pin.title.isEmpty ? PathText.siteName(pin.url.map(Site.name) ?? "") : pin.title
+        let name = Unread.without(pin.title.isEmpty ? PathText.siteName(pin.url.map(Site.name) ?? "") : pin.title)
+        let unread = model.unread(pin: pin.id)
         Button {
             model.open(pin)
         } label: {
@@ -269,12 +271,15 @@ private struct Tile: View {
                     RoundedRectangle(cornerRadius: Tela.lado.canto).strokeBorder(Cor.apoio, lineWidth: 1.5)
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                if let unread { Badge(count: unread).offset(x: 3, y: -3).transition(.scale) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .hovering { hover = $0 }
         .help(name)
-        .accessibilityLabel(name)
+        .accessibilityLabel(unread.map { "\(name), \($0) não lidos" } ?? name)
         .accessibilityAddTraits(active ? .isSelected : [])
         .draggable(Dragged.pin(pin.id).text)
         .takes { dragged in
@@ -537,12 +542,16 @@ private struct PinRow: View {
         let tab = model.tab(showing: pin.id)
         let loading = tab.flatMap { model.loadedPage($0.id)?.isLoading } == true
         let progress = tab.flatMap { model.loadedPage($0.id)?.progress }
-        let title = pin.title.isEmpty ? PathText.siteName(pin.url.map(Site.name) ?? "") : pin.title
+        let title = Unread.without(pin.title.isEmpty ? PathText.siteName(pin.url.map(Site.name) ?? "") : pin.title)
+        let unread = model.unread(pin: pin.id)
         SideRow(
             title: title, help: pin.url?.absoluteString ?? title,
             active: tab != nil && tab?.id == model.strip.activeID,
             paired: tab.map { model.strip.visible.contains($0.id) } == true,
             dim: tab == nil, indent: indent,
+            note: unread.map { ", \($0) não lidos" } ?? "",
+            mark: tab.flatMap { model.sounds[$0.id] }?.playing == true ? "speaker.wave.2.fill" : nil,
+            badge: unread,
             trailing: tab.map { tab in ("xmark", "Fechar aba", { model.close(tab.id) }) },
             renaming: model.renaming == .pin(pin.id) ? .pin(pin.id) : nil, model: model
         ) {
@@ -615,7 +624,8 @@ private struct TabRow: View {
             title: tab.label, help: asleep ? "\(tab.label) (dormindo)" : tab.label, active: active,
             paired: paired, dim: false, faded: asleep,
             note: "\(loading ? ", carregando" : "")\(asleep ? ", dormindo" : "")\(paired ? ", tela dividida" : "")",
-            mark: paired ? "rectangle.split.2x1" : nil,
+            mark: model.sounds[tab.id]?.playing == true
+                ? "speaker.wave.2.fill" : paired ? "rectangle.split.2x1" : nil,
             trailing: ("xmark", "Fechar aba", { model.close(tab.id) }),
             renaming: model.renaming == .tab(tab.id) ? .tab(tab.id) : nil, model: model
         ) {
@@ -747,6 +757,7 @@ private struct SideRow<Icon: View>: View {
     /// Added to the name for VoiceOver.
     var note = ""
     var mark: String?
+    var badge: Int?
     var trailing: (symbol: String, label: String, action: () -> Void)?
     var renaming: Renaming?
     var model: BrowserModel?
@@ -769,6 +780,9 @@ private struct SideRow<Icon: View>: View {
             }
             if let mark {
                 Image(systemName: mark).font(.system(size: 10)).foregroundStyle(Cor.apoio).accessibilityHidden(true)
+            }
+            if let badge {
+                Badge(count: badge).accessibilityHidden(true)
             }
             if let trailing, hover || active {
                 RoundButton(

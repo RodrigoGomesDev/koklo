@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         // What was left open and untouched since long ago goes away before it is seen.
         browser.windows.forEach { $0.archiveExpired() }
+        browser.windows.first { !$0.isPrivate }?.wakeMessages()
     }
 
     @discardableResult

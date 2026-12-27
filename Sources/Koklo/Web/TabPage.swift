@@ -3,6 +3,16 @@ import KokloCore
 import Observation
 import WebKit
 
+/// What a tab is playing.
+struct Sound: Equatable {
+    var playing: Bool
+    var muted: Bool
+    /// What the page says it is, when it says.
+    var title = ""
+    var artist = ""
+    var controllable = true
+}
+
 /// One tab's web view and what it is doing.
 @MainActor @Observable
 final class TabPage: NSObject {
@@ -57,6 +67,8 @@ final class TabPage: NSObject {
     /// The tab whose script opened this one.
     @ObservationIgnored var openedBy: UUID?
     var keptAwake = false
+    /// Opened for its count and not seen yet: it is no step of the path.
+    @ObservationIgnored var behind = false
 
     // Reading of the page on screen.
     @ObservationIgnored private var secondsHere: TimeInterval = 0
@@ -174,10 +186,33 @@ final class TabPage: NSObject {
     /// Whether the page can be heard now. WebKit does not make this public: what it offers only says that
     /// something plays, muted or not, and pages with a silent looping video would never sleep. nil if a later
     /// macOS drops it.
-    private var audible: Bool? {
+    var audible: Bool? {
         let key = "_isPlayingAudio"
         guard web.responds(to: NSSelectorFromString(key)) else { return nil }
         return web.value(forKey: key) as? Bool
+    }
+
+    // MARK: - Sound
+
+    /// What it is playing, or what was paused from the sidebar.
+    func sound() async -> Sound? {
+        let answer = try? await web.callAsyncJavaScript(Scripts.sound, contentWorld: Scripts.world)
+        if let parts = answer as? [Any], parts.count == 4, let playing = parts[0] as? Bool,
+            let muted = parts[1] as? Bool
+        {
+            return Sound(
+                playing: playing, muted: muted, title: parts[2] as? String ?? "", artist: parts[3] as? String ?? "")
+        }
+        // Heard, but from a frame inside the page, out of reach of the controls.
+        return audible == true ? Sound(playing: true, muted: false, controllable: false) : nil
+    }
+
+    func setPlaying(_ on: Bool) async {
+        _ = try? await web.callAsyncJavaScript(Scripts.play, arguments: ["on": on], contentWorld: Scripts.world)
+    }
+
+    func setMuted(_ on: Bool) async {
+        _ = try? await web.callAsyncJavaScript(Scripts.mute, arguments: ["on": on], contentWorld: Scripts.world)
     }
 
     /// Something is going on in it that should not be cut short.
@@ -246,7 +281,7 @@ final class TabPage: NSObject {
 
     private func record(_ address: URL, as arrival: Arrival) {
         recorded = address
-        guard let model, !model.isPrivate, ["http", "https", "koklo"].contains(address.scheme ?? "") else {
+        guard let model, !model.isPrivate, !behind, ["http", "https", "koklo"].contains(address.scheme ?? "") else {
             visit = nil
             return
         }

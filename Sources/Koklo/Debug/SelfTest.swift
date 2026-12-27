@@ -225,6 +225,7 @@
             let file = browser.folders.downloads.appending(path: "mapa.pdf")
             check("um anexo é baixado para a pasta", await Snapshot.wait { FileManager.default.fileExists(atPath: file.path) })
             check("e aparece em Baixados", await Snapshot.wait { browser.store.downloads().first?.done == true })
+            check("com um aviso na barra lateral", browser.downloads.finished.map(\.name) == ["mapa.pdf"])
             check("sem tirar a página da tela", model.activePage?.web.url?.path == "/a")
 
             print("# favoritos")
@@ -317,6 +318,86 @@
             return finish()
         }
 
+        /// What sounds out of sight and what waits to be read.
+        private func live(_ model: BrowserModel, _ a: URL, _ base: URL) async {
+            print("# ao vivo")
+            let music = model.strip.activeID
+            model.select(music)
+            model.go(base.appending(path: "musica"))
+            _ = await loaded(model, "/musica")
+            _ = await script(model, "document.getElementById('som').play(); 1")
+            await Snapshot.pause(1500)
+            await model.listen()
+            check("o que toca é notado, com o nome que a página dá", model.sounds[music]?.title == "Faixa de teste")
+            check("na própria aba não aparece o tocador", model.nowPlaying.isEmpty)
+            model.openInNewTab(a)
+            _ = await loaded(model, "/a")
+            let card = model.nowPlaying.first
+            check(
+                "em outra aba aparece, com quem toca",
+                card?.id == music && card?.subtitle == "Banda de teste" && card?.sound.playing == true)
+            await browser.sleepIdle(after: 0)
+            check("e não dorme", model.asleep[music] == nil)
+            let web = { model.loadedPage(music)?.web }
+            func paused() async -> Bool? {
+                try? await web()?.evaluateJavaScript("document.getElementById('som').paused") as? Bool
+            }
+            await model.togglePlay(music)
+            var now = await paused()
+            check("pausar pelo tocador pausa a página", now == true && model.nowPlaying.first?.sound.playing == false)
+            await Snapshot.pause(800)
+            await model.listen()
+            check("e o tocador continua ali", model.nowPlaying.first?.id == music)
+            await model.togglePlay(music)
+            now = await paused()
+            check("tocar volta", now == false && model.nowPlaying.first?.sound.playing == true)
+            await model.toggleMute(music)
+            let muted = try? await web()?.evaluateJavaScript("document.getElementById('som').muted") as? Bool
+            check("tirar o som", muted == true && model.nowPlaying.first?.sound.muted == true)
+            await model.toggleMute(music)
+            check("e devolver", model.nowPlaying.first?.sound.muted == false)
+            model.close(music)
+            check("fechar a aba tira o tocador", model.nowPlaying.isEmpty && model.sounds.isEmpty)
+
+            // A mail page kept at the top, simulated: its count changes a moment after it opens.
+            let mail = URL(string: "https://mail.google.com/mail/u/0/")!
+            TabPage.simulated[mail] = """
+                <title>Caixa de entrada - nome@exemplo.org - Gmail</title><p>Correio de teste</p>
+                <script>setTimeout(function(){document.title='Caixa de entrada (4) - nome@exemplo.org - Gmail'}, 800)</script>
+                """
+            guard let pin = (try? browser.store.addPin(mail, title: "Gmail", space: nil, folder: nil, before: nil))?.id else {
+                return check("o correio pôde ser fixado", false)
+            }
+            browser.changed()
+            let steps = visits().count
+            model.wakeMessages()
+            let counted = await Snapshot.wait { model.unread(pin: pin) == 4 }
+            check("o correio fixado abre sem aparecer e conta o que falta ler", counted)
+            check("sem entrar no rastro", visits().count == steps)
+            await browser.sleepIdle(after: 0.001)
+            check(
+                "e fica ligado",
+                model.tab(showing: pin).map { model.loadedPage($0.id) != nil && model.asleep[$0.id] == nil } == true)
+            browser.keepMessagesOn(false)
+            await browser.sleepIdle(after: 0.001)
+            check("desligado nos ajustes, dorme como as outras", model.tab(showing: pin).map { model.asleep[$0.id] != nil } == true)
+            browser.keepMessagesOn(true)
+            if let kept = browser.store.keptPin(pin), let other = try? browser.store.addSpace(name: "Outro", symbol: "star") {
+                model.open(kept)
+                let first = model.strip.activeID
+                let web = model.loadedPage(first)?.web
+                browser.changed()
+                model.show(space: other.id)
+                model.open(kept)
+                check(
+                    "o ícone do topo leva a mesma aba para outro espaço",
+                    model.strip.activeID == first && web != nil && model.loadedPage(first)?.web === web)
+                model.removeSpace(other.id)
+            }
+            model.unpin(pin)
+            if let tab = model.strip.tabs.first(where: { $0.url?.host() == "mail.google.com" }) { model.close(tab.id) }
+        }
+
         /// Tabs that sleep, islands and reading later, each in a window of its own.
         private func naps(_ a: URL, _ base: URL) async {
             print("# abas que dormem")
@@ -401,6 +482,8 @@
             await browser.sleepIdle(after: 0)
             check("desligado nos ajustes, ninguém dorme", model.asleep.isEmpty)
             browser.letTabsSleep(true)
+
+            await live(model, a, base)
 
             print("# para depois")
             model.select(first)

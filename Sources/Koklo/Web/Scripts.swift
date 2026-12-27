@@ -112,6 +112,47 @@ import WebKit
           (m) => !m.muted && !m.ended && m.currentTime > 5 && !(m.duration <= 60));
         """
 
+    /// What the page is playing: nil when nothing sounds and nothing was paused from the sidebar.
+    static let sound = """
+        const all = [...document.querySelectorAll('video,audio')];
+        const held = (globalThis.kokloHeld ||= new Set());
+        const live = all.filter((m) => !m.paused && !m.ended);
+        const list = live.length ? live : all.filter((m) => held.has(m) && !m.ended);
+        if (!list.length) return null;
+        const about = navigator.mediaSession && navigator.mediaSession.metadata;
+        return [live.length > 0, list.every((m) => m.muted), about ? about.title : '', about ? about.artist : ''];
+        """
+
+    /// Pauses what is playing, or starts again what this paused.
+    static let play = """
+        const held = (globalThis.kokloHeld ||= new Set());
+        if (on) {
+          for (const m of held) m.play().catch(() => {});
+          held.clear();
+        } else {
+          for (const m of document.querySelectorAll('video,audio')) {
+            if (m.paused) continue;
+            m.pause();
+            held.add(m);
+          }
+        }
+        """
+
+    /// Silences the page, or gives back the sound this took.
+    static let mute = """
+        const quiet = (globalThis.kokloQuiet ||= new Set());
+        if (on) {
+          for (const m of document.querySelectorAll('video,audio')) {
+            if (m.muted) continue;
+            m.muted = true;
+            quiet.add(m);
+          }
+        } else {
+          for (const m of quiet) m.muted = false;
+          quiet.clear();
+        }
+        """
+
     /// The icon the page declares.
     static let icon = """
         const links = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')];

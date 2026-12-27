@@ -188,6 +188,34 @@
             }
         }
 
+        /// Music in another tab, a download on its way and mail waiting.
+        private func live(_ window: BrowserWindow) async {
+            let tabs = window.model
+            let mail = Self.address("https://mail.google.com/")
+            let music = Self.address("https://musica.exemplo.org/")
+            TabPage.simulated[mail] = "<title>Caixa de entrada (4) - nome@exemplo.org - Gmail</title><p>Correio</p>"
+            TabPage.simulated[music] = """
+                <title>Rádio do Caracol</title><p>Música</p>
+                <audio id="som" loop src="data:audio/wav;base64,\(TestSite.silence.base64EncodedString())"></audio>
+                <script>navigator.mediaSession.metadata = new MediaMetadata({title: 'Manhã na serra', artist: 'Rádio do Caracol'})</script>
+                """
+            let before = tabs.strip.activeID
+            tabs.wakeMessages()
+            tabs.openInNewTab(music)
+            await loaded(tabs)
+            let playing = tabs.strip.activeID
+            _ = try? await tabs.activePage?.web.evaluateJavaScript("document.getElementById('som').play(); 1")
+            await Snapshot.pause(1500)
+            await tabs.listen()
+            tabs.select(before)
+            await loaded(tabs)
+            browser.downloads.stage()
+            await Snapshot.pause(500)
+            await shot("ao-vivo", window)
+            browser.downloads.unstage()
+            tabs.close(playing)
+        }
+
         // MARK: - Pictures
 
         private func loaded(_ model: BrowserModel) async {
@@ -419,6 +447,8 @@
                 await shot("tela-dividida", main)
                 tabs.endSplit()
             }
+
+            await live(main)
 
             tabs.toggleSidebar()
             await shot("barra-escondida", main)

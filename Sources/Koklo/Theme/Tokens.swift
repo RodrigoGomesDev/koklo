@@ -370,4 +370,15 @@ nonisolated enum Tela {
         static let passo: CGFloat = 21
         static let x: CGFloat = 13
     }
+    enum vivo {
+        static let barra: CGFloat = 3
+        static let botao: CGFloat = 28
+        static let nota: CGFloat = 11.5
+        static let ponto: CGFloat = 11
+        static let recuo: CGFloat = 8
+        static let selo: CGFloat = 16
+        static let seloTexto: CGFloat = 10
+        static let titulo: CGFloat = 13
+        static let vao: CGFloat = 6
+    }
 }

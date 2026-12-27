@@ -2,6 +2,7 @@
   "janela": {"inicial": [1440, 900]},
   "semaforo": {"x": 13, "passo": 21},
   "lado": {"largura": 248, "recuo": 10, "margem": 8, "canto": 12, "linha": 34, "linhaCanto": 10, "icone": 18, "letra": 10.5, "semaforo": 72, "botao": 30, "ponto": 13, "campo": 36, "azulejo": 46, "azulejoIcone": 30, "azulejoVao": 6, "secao": 13, "espaco": 28, "rodape": 32, "deslize": 70, "arrasto": 60, "painelSolto": 1000},
+  "vivo": {"vao": 6, "recuo": 8, "botao": 28, "ponto": 11, "barra": 3, "titulo": 13, "nota": 11.5, "selo": 16, "seloTexto": 10},
   "abas": {"fechar": 24, "fecharPonto": 9},
   "lateral": {"ponto": 16.5},
   "barra": {"ponto": 14},

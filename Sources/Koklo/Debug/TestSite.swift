@@ -55,7 +55,7 @@
         }
 
         /// Eight seconds of a WAV with nothing in it, so the tests can play a sound nobody hears.
-        private static let silence: Data = {
+        static let silence: Data = {
             let samples = 64_000
             func number(_ value: Int, _ bytes: Int) -> Data {
                 Data((0..<bytes).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
@@ -133,6 +133,13 @@
                 return page(
                     "Um som",
                     "<audio id=\"som\" loop muted src=\"data:audio/wav;base64,\(silence.base64EncodedString())\"></audio>")
+            case "/musica":
+                return page(
+                    "Música de teste",
+                    """
+                    <audio id="som" loop src="data:audio/wav;base64,\(silence.base64EncodedString())"></audio>
+                    <script>navigator.mediaSession.metadata = new MediaMetadata({title: 'Faixa de teste', artist: 'Banda de teste'})</script>
+                    """)
             case "/chamar":
                 return page(
                     "Chamada",

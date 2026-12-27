@@ -35,6 +35,10 @@ struct SettingsPanelView: View {
                         model.app.letTabsSleep(!model.app.tabsSleep)
                     }
                     note("Depois de 10 minutos sem uso devolvem a memória ao Mac, e voltam quando você clica.")
+                    SwitchRow(title: "Manter e-mail e conversas ligados", on: model.app.messagesStayOn) {
+                        model.app.keepMessagesOn(!model.app.messagesStayOn)
+                    }
+                    note("Gmail, WhatsApp e parecidos, quando fixados, mostram quanto falta ler.")
 
                     heading("Arquivar abas paradas")
                     ForEach([(12, "Depois de 12 horas"), (24, "Depois de um dia"), (168, "Depois de uma semana"), (0, "Nunca")], id: \.0) { hours, title in

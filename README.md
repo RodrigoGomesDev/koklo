@@ -9,6 +9,9 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 
 - **Sidebar:** tabs standing up. At the top, the tiles you keep in every space; under them the pinned pages and
   folders of the space; then today's tabs. Drag to arrange, double-click to rename, `⌘S` to put it away.
+- **What is going on:** above the bottom of the sidebar, what sounds in another tab (with pause and mute) and
+  what is being downloaded. Mail and messages kept at the top or pinned show how much is waiting, read from the
+  title the site itself writes, and stay open for that unless the switch in the settings is off.
 - **Spaces:** one for each part of life, with its own tabs and pins. Swipe over the sidebar to change.
 - **Split view:** two pages side by side.
 - **Archive:** a tab of today left alone for 12 hours (or a day, a week, never) is put away, and comes back
@@ -20,8 +23,8 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 - **Islands:** neighbouring tabs that came out of the same search are joined, to keep for later or close at once.
 - **Sleeping tabs:** a tab left alone for ten minutes, or sooner when the Mac runs short of memory, gives its
   memory back and loads again when chosen. One on screen, loading, making sound, using camera or microphone,
-  with something typed, that answered a sent form, or tied to a window a script opened stays awake, and there is
-  a switch in the settings and "Manter Acordada" in the tab's menu.
+  with something typed, that answered a sent form, or tied to a window a script opened stays awake, as do pinned
+  mail and messages, and there is a switch in the settings and "Manter Acordada" in the tab's menu.
 - **Memory:** finds any sentence you have read, offline, opens the page at that paragraph and says why it came
   first.
 - **One field:** address, web search, what you already read, open tabs and commands. `⌘T` brings it up over
@@ -99,7 +102,10 @@ scripts/            token generator and app build
   store is kept in a file of the app's folder rather than in the keychain.
 - searchbr's index is a hand-picked slice of the web, far smaller than a commercial engine's.
 - To tell whether a tab can be heard, and to end its process when it sleeps, Koklo calls parts of WebKit that
-  are not public. If a macOS update drops them, fewer tabs sleep and they give back memory more slowly.
+  are not public. If a macOS update drops them, fewer tabs sleep, they give back memory more slowly and the
+  player in the sidebar does not show.
+- The player pauses and mutes what is in the page itself; sound from a frame inside it only says it is there.
+  The counts of unread have been checked against test pages, not against the real services.
 - Becoming the default browser, signing in to services and protected video have not been checked.
 - The dark and tinted app icons need Xcode.
 

@@ -54,6 +54,7 @@ final class Browser {
     private(set) var remembers: Bool
     private(set) var ownSearch: Bool
     private(set) var tabsSleep: Bool
+    private(set) var messagesStayOn: Bool
 
     @ObservationIgnored private(set) var windows: [BrowserModel] = []
     @ObservationIgnored private var saving: Task<Void, Never>?
@@ -76,12 +77,19 @@ final class Browser {
         remembers = store.remembers
         ownSearch = store.ownSearch
         tabsSleep = store.tabsSleep
+        messagesStayOn = store.messagesStayOn
         watchMemory()
     }
 
     func letTabsSleep(_ on: Bool) {
         store.tabsSleep = on
         tabsSleep = on
+    }
+
+    func keepMessagesOn(_ on: Bool) {
+        store.messagesStayOn = on
+        messagesStayOn = on
+        if on { windows.first { !$0.isPrivate }?.wakeMessages() }
     }
 
     func sleepIdle(after idle: TimeInterval? = nil) async {
@@ -159,6 +167,7 @@ final class Browser {
     func tick() {
         // Sleeping tabs goes on while another app is in front: that is when the memory is wanted.
         ticks += 1
+        for model in windows { Task { await model.listen() } }
         if ticks % 10 == 0 { Task { await sleepIdle() } }
         if ticks % 60 == 0 { windows.forEach { $0.archiveExpired() } }
         guard NSApp.isActive else { return }

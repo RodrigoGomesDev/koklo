@@ -13,7 +13,15 @@ final class Downloads: NSObject, WKDownloadDelegate {
         var expected: Int64
     }
 
+    /// One just saved, shown for a moment in the sidebar.
+    struct Done: Identifiable {
+        let id: Int64
+        var name: String
+        var file: URL
+    }
+
     private(set) var running: [Running] = []
+    private(set) var finished: [Done] = []
     private(set) var changes = 0
 
     @ObservationIgnored private let store: Store
@@ -84,6 +92,11 @@ final class Downloads: NSObject, WKDownloadDelegate {
         let size = (try? FileManager.default.attributesOfItem(atPath: job.file.path)[.size] as? Int64) ?? 0
         if job.id > 0 { try? store.finishDownload(job.id, bytes: size) }
         changes += 1
+        finished.append(Done(id: job.id, name: job.file.lastPathComponent, file: job.file))
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            self?.dismiss(job.id)
+        }
         // The Downloads stack in the Dock bounces, as with Safari.
         DistributedNotificationCenter.default().post(
             name: Notification.Name("com.apple.DownloadFileFinished"), object: job.file.path)
@@ -102,6 +115,23 @@ final class Downloads: NSObject, WKDownloadDelegate {
         guard let job = active.removeValue(forKey: key) else { return nil }
         running.removeAll { $0.id == job.id }
         return job
+    }
+
+    #if DEBUG
+        /// Pictures show one on its way and one just saved.
+        func stage() {
+            running = [Running(id: -90, name: "mapa-do-parque.pdf", received: 640, expected: 1000)]
+            finished = [Done(id: -91, name: "roteiro-da-travessia.pdf", file: folder)]
+        }
+
+        func unstage() {
+            running = []
+            finished = []
+        }
+    #endif
+
+    func dismiss(_ id: Int64) {
+        finished.removeAll { $0.id == id }
     }
 
     func cancel(_ id: Int64) {

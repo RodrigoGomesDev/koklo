@@ -52,6 +52,8 @@ Hanken Grotesk, licença OFL, pesos de 400 a 650. Menus do Mac: fonte do sistema
 - Fixado no topo: azulejo de 46, até quatro por linha.
 - Página: cartão com canto 12, a 8 da borda. Em tela dividida, dois cartões, o ativo com traço.
 - Item escolhido na barra lateral: Seleção no escuro, Cartão no claro.
+- O que está acontecendo (som de outra aba, arquivo baixando): cartões em Superfície acima do rodapé, canto 12.
+- Contador de não lidos: selo de 16, na cor do Texto, no canto do ícone fixado ou no fim da linha.
 - Painel: 324 (Caminho, Perguntar) ou 420 (Memória).
 - Linha de lista: 60 de altura, canto 16, recuo de 14.
 - Cartão da memória: canto 20, recuo de 18.
@@ -74,6 +76,7 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 - Aba nova: 200 ms, a linha entra pela esquerda e as outras cedem.
 - Troca de espaço: 300 ms, as listas deslizam de lado.
 - Barra lateral: 260 ms para esconder e mostrar.
+- Cartão do que está acontecendo: 260 ms, sobe de baixo. Enquanto toca, as ondas do ícone andam.
 - "Por que aqui?": 220 ms, o cartão abre no lugar.
 
 ## Ícones

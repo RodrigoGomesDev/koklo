@@ -34,6 +34,16 @@ struct CommandState: Equatable {
     var beside = false
 }
 
+/// A tab sounding out of sight, as the sidebar shows it.
+struct NowPlaying: Identifiable, Equatable {
+    let id: UUID
+    var sound: Sound
+    var title: String
+    var subtitle: String
+    var url: URL?
+    var letter: String
+}
+
 /// What is having its name typed in the sidebar.
 enum Renaming: Equatable {
     case tab(UUID), pin(Int64), space(Int64)
@@ -75,6 +85,11 @@ final class BrowserModel {
     private(set) var asleep: [UUID: Nap] = [:]
     /// Said for a moment over the page.
     private(set) var notice: String?
+    /// What each tab is playing, or had paused from the sidebar.
+    private(set) var sounds: [UUID: Sound] = [:]
+    /// Those tabs, the one that started last first.
+    private var heard: [UUID] = []
+    @ObservationIgnored private var listening = false
 
     struct Nap {
         /// The step of the way it was on.
@@ -183,10 +198,19 @@ final class BrowserModel {
     /// while the window is being drawn.
     func showActive() {
         for id in strip.visible {
+            pages[id]?.behind = false
             guard let tab = strip[id], !tab.isNew, pages[id] == nil, let url = tab.url else { continue }
-            let page = makePage(id, opener: asleep.removeValue(forKey: id)?.visit)
-            page.restore(state: waiting.removeValue(forKey: id), address: url)
+            wake(id, url)
         }
+    }
+
+    /// A web view for a tab that has none, back where it was.
+    @discardableResult
+    private func wake(_ id: UUID, _ url: URL, behind: Bool = false) -> TabPage {
+        let page = makePage(id, opener: asleep.removeValue(forKey: id)?.visit)
+        page.behind = behind
+        page.restore(state: waiting.removeValue(forKey: id), address: url)
+        return page
     }
 
     private func makePage(_ id: UUID, configuration: WKWebViewConfiguration? = nil, opener: Int64? = nil) -> TabPage {
@@ -200,6 +224,7 @@ final class BrowserModel {
         pages.removeValue(forKey: id)?.shutDown()
         waiting[id] = nil
         asleep[id] = nil
+        hear(nil, from: id)
     }
 
     func tabChanged(_ page: TabPage) {
@@ -435,12 +460,24 @@ final class BrowserModel {
         }
         touch()
         command = nil
-        let title = pin.title.isEmpty ? PathText.siteName(Site.name(url)) : pin.title
-        let tab = BrowserTab(title: title, url: url, letter: Site.letter(url), pin: pin.id)
+        // A tile is the same in every space: the tab it has comes along, instead of the page loading twice.
+        let tab: BrowserTab
+        if pin.space == nil,
+            let (from, open) = strips.lazy.compactMap({ home, strip in
+                strip.tabs.first { $0.pin == pin.id }.map { (home, $0) }
+            }).first
+        {
+            edit(from) { _ = $0.close(open.id) }
+            tab = open
+        } else {
+            let title = pin.title.isEmpty ? PathText.siteName(Site.name(url)) : pin.title
+            tab = BrowserTab(title: title, url: url, letter: Site.letter(url), pin: pin.id)
+        }
         edit {
             $0.add(tab, activate: true)
             $0.dropBlanks()
         }
+        touch()
         showActive()
         app.scheduleSave()
     }
@@ -657,7 +694,7 @@ final class BrowserModel {
         let hours = app.store.archiveHours
         guard !isPrivate, hours > 0 else { return }
         let old = strips.values.flatMap { Archiving.expired($0, after: TimeInterval(hours) * 3600, now: now) }
-            .filter { pages[$0]?.busy != true }
+            .filter { pages[$0]?.busy != true && sounds[$0] == nil }
         guard !old.isEmpty else { return }
         animate(.snappy(duration: 0.28)) { old.forEach(putAway) }
         app.changed()
@@ -849,6 +886,7 @@ final class BrowserModel {
         waiting[id] = page.state
         asleep[id] = Nap(visit: page.visit)
         pages[id] = nil
+        hear(nil, from: id)
         // A page opened from another can live in the same process, which then has to stay.
         let process = page.processID
         let shared = app.windows.contains { $0.pages.values.contains { $0.processID == process } }
@@ -863,7 +901,11 @@ final class BrowserModel {
         // A download goes on through the page that started it.
         guard app.downloads.running.isEmpty else { return }
         for (id, page) in pages where Date().timeIntervalSince(page.seen) >= idle {
-            guard !strip.visible.contains(id), !isTied(page), await page.whyAwake() == nil else { continue }
+            // Zero is the Mac out of memory: then nothing is kept on for its count.
+            if idle > 0, staysOn(id) { continue }
+            guard !strip.visible.contains(id), sounds[id] == nil, !isTied(page), await page.whyAwake() == nil else {
+                continue
+            }
             // The answer took a moment: the tab may have been chosen or closed meanwhile.
             if pages[id] === page, Date().timeIntervalSince(page.seen) >= idle { sleep(id) }
         }
@@ -873,6 +915,95 @@ final class BrowserModel {
     private func isTied(_ page: TabPage) -> Bool {
         if let opener = page.openedBy, tab(opener) != nil { return true }
         return pages.values.contains { $0.openedBy == page.id }
+    }
+
+    // MARK: - Sound
+
+    /// Once a second: asks the tabs that can be heard, or could a moment ago, what they are playing.
+    func listen() async {
+        guard !listening else { return }
+        listening = true
+        defer { listening = false }
+        for (id, page) in pages where page.audible == true || sounds[id] != nil {
+            let sound = await page.sound()
+            if pages[id] === page { hear(sound, from: id) }
+        }
+    }
+
+    private func hear(_ sound: Sound?, from id: UUID) {
+        guard sounds[id] != sound else { return }
+        animate(.snappy(duration: 0.26)) {
+            if sound == nil {
+                heard.removeAll { $0 == id }
+            } else if sounds[id] == nil {
+                heard.insert(id, at: 0)
+            }
+            sounds[id] = sound
+        }
+    }
+
+    /// The last two heard from that are not on screen.
+    var nowPlaying: [NowPlaying] {
+        let cards = heard.compactMap { id -> NowPlaying? in
+            guard let sound = sounds[id], !strip.visible.contains(id), let tab = tab(id) else { return nil }
+            let site = tab.url.map { PathText.siteName(Site.name($0)) } ?? ""
+            return NowPlaying(
+                id: id, sound: sound, title: sound.title.isEmpty ? tab.label : sound.title,
+                subtitle: sound.artist.isEmpty ? site : sound.artist, url: tab.url, letter: tab.letter)
+        }
+        return Array(cards.prefix(2))
+    }
+
+    func togglePlay(_ id: UUID) async {
+        guard let page = pages[id], let sound = sounds[id] else { return }
+        await page.setPlaying(!sound.playing)
+        let now = await page.sound()
+        if pages[id] === page { hear(now, from: id) }
+    }
+
+    func toggleMute(_ id: UUID) async {
+        guard let page = pages[id], let sound = sounds[id] else { return }
+        await page.setMuted(!sound.muted)
+        let now = await page.sound()
+        if pages[id] === page { hear(now, from: id) }
+    }
+
+    // MARK: - Unread
+
+    /// How much waits to be read behind a pin, in whichever window has it open.
+    func unread(pin: Int64) -> Int? {
+        for model in app.windows {
+            for strip in model.strips.values {
+                if let tab = strip.tabs.first(where: { $0.pin == pin }), let url = tab.url {
+                    return Unread.count(title: tab.title, url: url)
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Mail and messages that are kept stay open, or their count would stand still.
+    private func staysOn(_ id: UUID) -> Bool {
+        guard app.messagesStayOn, let tab = tab(id), tab.pin != nil, let url = tab.url else { return false }
+        return Unread.isMessaging(url)
+    }
+
+    /// Opens, out of sight, the mail and messages kept at the top or pinned, so that what waits there is counted.
+    func wakeMessages() {
+        guard !isPrivate, app.messagesStayOn else { return }
+        let kept = app.store.pins(in: nil) + app.store.spaces().flatMap { app.store.pins(in: $0.id) }
+        for pin in kept where !pin.isFolder {
+            guard let url = pin.url, Unread.isMessaging(url) else { continue }
+            if let open = strips.values.lazy.compactMap({ strip in strip.tabs.first { $0.pin == pin.id } }).first {
+                if pages[open.id] == nil, let address = open.url { wake(open.id, address, behind: true) }
+            } else {
+                let title = pin.title.isEmpty ? PathText.siteName(Site.name(url)) : pin.title
+                let tab = BrowserTab(title: title, url: url, letter: Site.letter(url), pin: pin.id)
+                edit(pin.space ?? space) { $0.add(tab, activate: false) }
+                wake(tab.id, url, behind: true)
+            }
+        }
+        app.scheduleSave()
     }
 
     // MARK: - Islands and later
