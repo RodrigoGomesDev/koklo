@@ -1,22 +1,47 @@
 # Koklo
 
 A native Mac browser, built from scratch, that remembers what you read and shows the way back to it.
-The name comes from the Greek *kokhlos*, a spiral shell.
+The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Portuguese.
 
 ![The window with the Path panel open](docs/janela.png)
 
-**Status: stage 1 of 7.** The window, tabs, address bar, sidebar, Path panel and new tab page work with example
-data. It does not browse yet.
+## What it does
 
-## What it is going to do
+- **Path:** how you got to the page in a tab (a search, a page from its results, a link from there), day by day.
+- **Memory:** finds any sentence you have read, offline, opens the page at that paragraph and says why it came
+  first.
+- **One field:** address, web search, what you already read, open tabs and commands.
+- **Search:** Google, DuckDuckGo, Bing or Brave, plus [searchbr](https://github.com/RodrigoGomesDev/searchbr),
+  a search engine for the Brazilian web that runs on the Mac, one shortcut away (or on Return, if you prefer).
+- **Ask:** the model that ships with macOS answers only from what you read, with links to where it came from.
+- **The basics:** real tabs, private windows, downloads, favorites, find in page, zoom, print, offline screen,
+  tabs restored on the next start.
 
-- **Path:** how you got to the page in a tab (a search, a page, a page opened from it), day by day.
-- **Memory:** find any sentence you have read, offline.
-- **Search:** [searchbr](https://github.com/RodrigoGomesDev/searchbr) first, another engine when you want.
-- **Ask:** the Mac's own model answers only from what you read, with links.
+The engine is the WebKit that comes with macOS. Everything else is written here, with no third-party
+dependencies.
 
-What you read stays on your Mac. No telemetry, no account. The engine is the WebKit that comes with macOS;
-everything else is written here, with no third-party dependencies.
+## What stays on the Mac
+
+What you read is kept in a SQLite file in the app's own folder. No telemetry, no account. A page counts as
+read after 15 seconds on screen or past half of its scroll. Private windows, form fields, passwords and the
+pages and sites you exclude are never kept, and you can erase a page, a site or a day.
+
+Web searches go to the engine you chose, as in any browser.
+
+## Shortcuts
+
+| Keys | |
+| --- | --- |
+| `⌘T` `⌘W` `⇧⌘T` | new tab, close tab, bring it back |
+| `⌃Tab` `⌘1` to `⌘9` | move between tabs |
+| `⌘L` | the address and command field |
+| `⌘1` `⌘2` in that field | search with searchbr or with the web engine |
+| `⌥⌘1` `⌥⌘2` `⌥⌘3` | Path, Memory, Ask |
+| `⌥⌘F` | search what you have read |
+| `⌘F` `⌘G` `⇧⌘G` | find in the page |
+| `⌘[` `⌘]` `⌘R` | back, forward, reload |
+| `⌘+` `⌘-` `⌘0` | zoom |
+| `⇧⌘N` | private window |
 
 ## Build
 
@@ -27,12 +52,13 @@ sh scripts/build.sh    # builds and installs ~/Applications/Koklo.app
 swift test             # tests of the data rules
 ```
 
-A debug build can take pictures of its own window and click through it:
+A debug build can check itself and take pictures of its own window, always on a throwaway data folder:
 
 ```sh
 sh scripts/build.sh --debug
-build/Koklo.app/Contents/MacOS/Koklo --snapshot build/captures
-build/Koklo.app/Contents/MacOS/Koklo --selftest
+build/Koklo.app/Contents/MacOS/Koklo --selftest                                  # browses a local test site
+build/Koklo.app/Contents/MacOS/Koklo --snapshot build/captures                   # one picture per screen
+build/Koklo.app/Contents/MacOS/Koklo --web build/sites youtube.com "a question"  # real sites
 ```
 
 ## Layout
@@ -43,6 +69,14 @@ Sources/Koklo       the Mac app, in SwiftUI and AppKit
 design/             design guide, color and size tokens, and measures taken from the guide screens
 scripts/            token generator and app build
 ```
+
+## Known limits
+
+- The app is signed on the machine that builds it. Because of that, the key WebKit uses to guard what sites
+  store is kept in a file of the app's folder rather than in the keychain.
+- searchbr covers only part of the Brazilian web.
+- Becoming the default browser, signing in to services and protected video have not been checked.
+- The dark and tinted app icons need Xcode.
 
 ## License
 
