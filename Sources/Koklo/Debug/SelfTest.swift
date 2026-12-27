@@ -317,6 +317,7 @@
             await keys(again)
             await looks(again)
             await ownThings(base)
+            await weighing(base)
             return finish()
         }
 
@@ -800,6 +801,35 @@
             check("o casco esconde", model.hidden)
             model.hide(false)
             check("e devolve", !model.hidden && model.activePage === peeked)
+        }
+
+        private func weighing(_ base: URL) async {
+            print("# peso")
+            let model = browser.windows.first { !$0.isPrivate && $0.window?.isVisible == true }
+            guard let model else { return check("há uma janela para testar", false) }
+            model.openInNewTab(base.appending(path: "a"))
+            _ = await loaded(model, "/a")
+            let left = model.strip.activeID
+            model.openInNewTab(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            await model.weigh()
+            let row = model.weighed.first { $0.id == left }
+            check("cada aba tem o seu peso", (row?.bytes ?? 0) > 1_048_576 && row?.state == .idle)
+            check("o total soma o app e as páginas", model.weight > (row?.bytes ?? .max))
+            check(
+                "a que está na tela não se recolhe",
+                model.weighed.first { $0.id == model.strip.activeID }?.state == .onScreen)
+            await model.rest(left)
+            check("recolher devolve a memória da aba", model.weighed.first { $0.id == left }?.state == .asleep)
+            model.select(left)
+            _ = await loaded(model, "/a")
+            model.openInNewTab(base.appending(path: "c"))
+            _ = await loaded(model, "/c")
+            await browser.keepUnderLimit(after: 0, bytes: 0)
+            check("sem limite nada se recolhe sozinho", model.asleep[left] == nil)
+            await browser.keepUnderLimit(after: 0, bytes: 1)
+            check("passando do limite as paradas entram no casco", model.asleep[left] != nil)
+            check("e a da tela fica", model.activePage != nil)
         }
 
         private func finish() -> Bool {

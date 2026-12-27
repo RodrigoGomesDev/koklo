@@ -171,6 +171,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         front?.show(space: spaces[sender.tag].id)
     }
     @objc func showArchive(_ sender: Any?) { front?.toggle(.archive) }
+    @objc func showWeight(_ sender: Any?) { front?.toggle(.weight) }
 
     @objc func newWindow(_ sender: Any?) { makeWindow() }
     @objc func newPrivateWindow(_ sender: Any?) { makeWindow(isPrivate: true) }
@@ -305,6 +306,7 @@ enum MainMenu {
                     item("Rastro", #selector(AppDelegate.showPath(_:)), "1", [.command, .option]),
                     item("Memória", #selector(AppDelegate.showMemory(_:)), "2", [.command, .option]),
                     item("Perguntar", #selector(AppDelegate.showAsk(_:)), "3", [.command, .option]),
+                    item("Peso", #selector(AppDelegate.showWeight(_:)), "4", [.command, .option]),
                     item("Buscar no que Já Li", #selector(AppDelegate.searchMemory(_:)), "f", [.command, .option]),
                     item("Favoritos", #selector(AppDelegate.showFavorites(_:))),
                     item("Baixados", #selector(AppDelegate.showDownloads(_:)), "l", [.command, .option]),

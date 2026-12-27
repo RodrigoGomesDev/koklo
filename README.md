@@ -31,6 +31,8 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 - **Peek:** `option` and a click on a link opens it over the page, and says if you have read it already. `Esc`
   lets it go, `⌘↩` keeps it as a tab. A page only peeked at stays out of the memory and the path.
 - **Into the shell:** `⇧⌘E` puts everything behind a clock and stops every sound and video. Again brings it back.
+- **Weight:** how much memory each tab takes, with a button to put it to sleep. Set a limit (1, 2 or 4 GB) and
+  the tabs left alone longest go to sleep to stay under it.
 - **New tab:** the sites you open most, today's way, the searches to pick up from yesterday and the pages left for
   later, with how long they take to read. Its ground (a photo of yours too), a clock, a greeting and a note are
   yours to choose, as is what shows.
@@ -70,6 +72,7 @@ Web searches go to the engine you chose, as in any browser.
 | `⌘S` | hide or show the sidebar |
 | `option` click | peek at a link |
 | `⇧⌘E` | into the shell and back |
+| `⌥⌘4` | weight |
 | `⌘,` `⇧⌘,` | settings, themes |
 | `⇧⌘P` `⇧⌘K` | pin the tab, clear today's tabs |
 | `⌃1` to `⌃9`, `⌥⌘←` `⌥⌘→` | change space |
@@ -118,9 +121,9 @@ scripts/            token generator and app build
 - The app is signed on the machine that builds it. Because of that, the key WebKit uses to guard what sites
   store is kept in a file of the app's folder rather than in the keychain.
 - searchbr's index is a hand-picked slice of the web, far smaller than a commercial engine's.
-- To tell whether a tab can be heard, and to end its process when it sleeps, Koklo calls parts of WebKit that
-  are not public. If a macOS update drops them, fewer tabs sleep, they give back memory more slowly and the
-  player in the sidebar does not show.
+- To tell whether a tab can be heard, to weigh it and to end its process when it sleeps, Koklo calls parts of
+  WebKit that are not public. If a macOS update drops them, fewer tabs sleep, they give back memory more slowly,
+  the weights read zero and the player in the sidebar does not show.
 - The player pauses and mutes what is in the page itself; sound from a frame inside it only says it is there.
   The counts of unread have been checked against test pages, not against the real services.
 - Becoming the default browser, signing in to services and protected video have not been checked.

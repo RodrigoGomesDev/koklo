@@ -195,6 +195,7 @@ private struct SurfaceView: View {
             case .favorites: FavoritesPanelView(model: model)
             case .downloads: DownloadsPanelView(model: model)
             case .archive: ArchivePanelView(model: model)
+            case .weight: WeightPanelView(model: model)
             }
         }
         if floating {

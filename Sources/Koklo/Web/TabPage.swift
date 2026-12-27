@@ -236,11 +236,7 @@ final class TabPage: NSObject {
     var busy: Bool { keptAwake || typed || audible == true }
 
     /// The web process holding this page, while macOS still says which.
-    var processID: Int? {
-        let key = "_webProcessIdentifier"
-        guard web.responds(to: NSSelectorFromString(key)), let id = web.value(forKey: key) as? Int else { return nil }
-        return id == 0 ? nil : id
-    }
+    var processID: Int? { Footprint.process("_webProcessIdentifier", of: web) }
 
     /// Why the page can't give its memory back, or nil when it can and loses nothing that matters. One with
     /// something typed, that answered a sent form, or that is playing, filming or listening stays awake.

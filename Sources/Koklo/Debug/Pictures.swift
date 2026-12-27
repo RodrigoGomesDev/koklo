@@ -320,6 +320,13 @@
             tabs.hide(true)
             await shot("casco", window)
             tabs.hide(false)
+            if let other = tabs.today.first(where: { $0.id != tabs.strip.activeID }) { tabs.sleep(other.id) }
+            browser.store.weightLimit = 2
+            tabs.toggle(.weight)
+            await Snapshot.pause(900)
+            await shot("peso", window)
+            tabs.toggle(.weight)
+            browser.store.weightLimit = 0
         }
 
         /// The little window that opens over the sidebar, pictured by itself.

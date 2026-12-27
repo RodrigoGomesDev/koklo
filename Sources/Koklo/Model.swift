@@ -5,7 +5,7 @@ import SwiftUI
 import WebKit
 
 enum Panel: String, CaseIterable {
-    case path, memory, ask, favorites, downloads, archive
+    case path, memory, ask, favorites, downloads, archive, weight
 
     /// The memory needs room for the sentences it finds.
     var width: CGFloat { self == .memory ? Medida.painelMemoria : Medida.painel }
@@ -18,6 +18,7 @@ enum Panel: String, CaseIterable {
         case .favorites: "Favoritos"
         case .downloads: "Baixados"
         case .archive: "Arquivadas"
+        case .weight: "Peso"
         }
     }
 
@@ -29,6 +30,7 @@ enum Panel: String, CaseIterable {
         case .favorites: "star"
         case .downloads: "arrow.down.to.line"
         case .archive: "archivebox"
+        case .weight: "scalemass"
         }
     }
 }
@@ -130,6 +132,10 @@ final class BrowserModel {
     private var loaded = 0
     /// Tabs that gave their memory back. What they had waits in `waiting`.
     private(set) var asleep: [UUID: Nap] = [:]
+    /// What each tab weighs, filled while someone is looking.
+    private(set) var weighed: [Weighed] = []
+    /// What the whole app weighs, every window of it.
+    private(set) var weight = 0
     /// Said for a moment over the page.
     private(set) var notice: String?
     /// What each tab is playing, or had paused from the sidebar.
@@ -147,6 +153,21 @@ final class BrowserModel {
         /// The step of the way it was asked from.
         var parent: Int64?
         var from: UUID
+    }
+
+    struct Weighed: Identifiable, Equatable {
+        enum State: Equatable {
+            case onScreen, idle, asleep
+            /// Why it can't sleep now.
+            case held(String)
+        }
+
+        var id: UUID
+        var title: String
+        var url: URL?
+        var letter: String
+        var bytes: Int
+        var state: State
     }
 
     struct Nap {
@@ -1055,12 +1076,86 @@ final class BrowserModel {
         for (id, page) in pages where Date().timeIntervalSince(page.seen) >= idle {
             // Zero is the Mac out of memory: then nothing is kept on for its count.
             if idle > 0, staysOn(id) { continue }
-            guard !strip.visible.contains(id), sounds[id] == nil, !isTied(page), await page.whyAwake() == nil else {
-                continue
-            }
+            guard await whyHeld(id, page) == nil else { continue }
             // The answer took a moment: the tab may have been chosen or closed meanwhile.
             if pages[id] === page, Date().timeIntervalSince(page.seen) >= idle { sleep(id) }
         }
+    }
+
+    /// Why a tab has to stay awake, or nil.
+    private func whyHeld(_ id: UUID, _ page: TabPage) async -> String? {
+        if strip.visible.contains(id) { return "na tela" }
+        if sounds[id] != nil { return "tocando" }
+        if isTied(page) { return "ligada a outra aba" }
+        return await page.whyAwake()
+    }
+
+    // MARK: - Weight
+
+    /// The web processes of every page of the app, and how many tabs live in each.
+    private var sharing: [Int: Int] {
+        app.windows.flatMap { $0.pages.values.compactMap(\.processID) }.reduce(into: [:]) { $0[$1, default: 0] += 1 }
+    }
+
+    /// The app, the processes of its pages and the two WebKit keeps for all of them.
+    func totalWeight() -> Int {
+        var processes: Set<Int> = [Int(ProcessInfo.processInfo.processIdentifier)]
+        for model in app.windows {
+            for page in Array(model.pages.values) + [model.peek?.page].compactMap({ $0 }) {
+                processes.formUnion([page.processID].compactMap { $0 })
+                processes.formUnion(
+                    [
+                        Footprint.process("_gpuProcessIdentifier", of: page.web),
+                        Footprint.process("_networkProcessIdentifier", of: page.web.configuration.websiteDataStore),
+                    ].compactMap { $0 })
+            }
+        }
+        return processes.reduce(0) { $0 + Footprint.of($1) }
+    }
+
+    /// Measures every tab of this window, the heaviest first.
+    func weigh() async {
+        let shared = sharing
+        var list: [Weighed] = []
+        for tab in strips.values.flatMap(\.tabs) where !tab.isNew {
+            var bytes = 0
+            var state = Weighed.State.asleep
+            if let page = pages[tab.id] {
+                if let process = page.processID { bytes = Footprint.of(process) / max(1, shared[process] ?? 1) }
+                if strip.visible.contains(tab.id) {
+                    state = .onScreen
+                } else {
+                    state = await whyHeld(tab.id, page).map(Weighed.State.held) ?? .idle
+                }
+            }
+            list.append(
+                Weighed(id: tab.id, title: tab.label, url: tab.url, letter: tab.letter, bytes: bytes, state: state))
+        }
+        let sorted = list.sorted { ($0.bytes, $1.title) > ($1.bytes, $0.title) }
+        if weighed != sorted { weighed = sorted }
+        weight = totalWeight()
+    }
+
+    /// Puts away a tab by hand, when it loses nothing by it.
+    func rest(_ id: UUID) async {
+        guard let page = pages[id] else { return }
+        if let why = await whyHeld(id, page) {
+            say("Fica acordada: \(why)")
+        } else if pages[id] === page {
+            sleep(id)
+        }
+        await weigh()
+    }
+
+    /// The tabs of this window that could go, with what each would give back.
+    func restable(after idle: TimeInterval) async -> [Weight.Idle] {
+        let shared = sharing
+        var list: [Weight.Idle] = []
+        for (id, page) in pages where Date().timeIntervalSince(page.seen) >= idle && !staysOn(id) {
+            guard await whyHeld(id, page) == nil, let process = page.processID, shared[process] == 1 else { continue }
+            list.append(Weight.Idle(id: id, bytes: Footprint.of(process), seen: page.seen))
+        }
+        return list
     }
 
     /// A window a script opened talks to the one that opened it: both stay while both are open.

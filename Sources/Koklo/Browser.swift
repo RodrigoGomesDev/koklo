@@ -202,12 +202,35 @@ final class Browser {
         // Sleeping tabs goes on while another app is in front: that is when the memory is wanted.
         ticks += 1
         for model in windows { Task { await model.listen() } }
-        if ticks % 10 == 0 { Task { await sleepIdle() } }
+        if ticks % 10 == 0 {
+            Task {
+                await sleepIdle()
+                await keepUnderLimit()
+            }
+        }
         if ticks % 60 == 0 { windows.forEach { $0.archiveExpired() } }
         guard NSApp.isActive else { return }
         for model in windows where model.isFront {
             model.activePage?.tick(secondsToRead: secondsToRead)
         }
+    }
+
+    /// Past the weight the person allowed, the tabs left alone longest go into the shell.
+    func keepUnderLimit(after idle: TimeInterval = 60, bytes: Int? = nil) async {
+        let limit = bytes ?? store.weightLimit * Weight.gigabyte
+        guard limit > 0, downloads.running.isEmpty, let first = windows.first, first.totalWeight() > limit else {
+            return
+        }
+        var owner: [UUID: BrowserModel] = [:]
+        var candidates: [Weight.Idle] = []
+        for model in windows {
+            model.touch()
+            for tab in await model.restable(after: idle) {
+                owner[tab.id] = model
+                candidates.append(tab)
+            }
+        }
+        for id in Weight.toSleep(candidates, total: first.totalWeight(), limit: limit) { owner[id]?.sleep(id) }
     }
 
     func flush() {

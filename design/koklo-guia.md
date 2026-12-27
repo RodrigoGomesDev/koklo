@@ -95,12 +95,13 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 - O que mudou: aviso em cápsula no pé da página, com o caracol, quantos trechos são novos e há quanto tempo você leu. Só aparece quando menos da metade da página é nova.
 - Espiar: cartão sobre a página escurecida, com título, site, "você já leu" e "Abrir em aba".
 - Casco: só o caracol e a hora, sobre a cor da Página.
+- Peso: painel com o total em número grande, o limite e uma barra por aba. Aba dormindo aparece com o caracol e "no casco".
 
 ## Ícones
 
 SF Symbols, peso regular, 20 px na barra lateral e 17 px na barra de endereço.
 
-Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favoritos `star`, Baixados `arrow.down.to.line`, Arquivadas `archivebox`, Guardados `square.grid.2x2`, Ajustes `gearshape`, Voltar `chevron.left`, Avançar `chevron.right`, Recarregar `arrow.clockwise`, Buscar `magnifyingglass`, Site seguro `lock`, Nova aba `plus`, Fechar `xmark`, Arquivo `doc`.
+Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favoritos `star`, Baixados `arrow.down.to.line`, Arquivadas `archivebox`, Peso `scalemass`, Guardados `square.grid.2x2`, Ajustes `gearshape`, Voltar `chevron.left`, Avançar `chevron.right`, Recarregar `arrow.clockwise`, Buscar `magnifyingglass`, Site seguro `lock`, Nova aba `plus`, Fechar `xmark`, Arquivo `doc`.
 
 ## Estados
 
