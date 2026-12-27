@@ -1,0 +1,316 @@
+#if DEBUG
+    import AppKit
+    import KokloCore
+    import ScreenCaptureKit
+
+    /// Fills a throwaway memory with the guide's example day and saves one picture per screen, light and dark.
+    @MainActor final class Pictures {
+        private let app: AppDelegate
+        private let folder: URL
+        private var browser: Browser { app.browser }
+        private var passed = true
+        private let now = Date()
+        private let day = Calendar.current.startOfDay(for: Date())
+
+        init(app: AppDelegate, folder: URL) {
+            self.app = app
+            self.folder = folder
+        }
+
+        // MARK: - The example pages
+
+        private static func address(_ text: String) -> URL { URL(string: text)! }
+
+        private let serra = address("https://pt.wikipedia.org/wiki/Parque_Nacional_da_Serra_dos_%C3%93rg%C3%A3os")
+        private let travessia = address("https://mochileiros.com/travessia-petropolis-teresopolis")
+        private let previsao = address("https://portal.inmet.gov.br/")
+        private let polvilho = address("https://panelinha.com.br/receita/polvilho")
+        private let nuvens = address("https://oeco.org.br/um-caminho-entre-as-nuvens")
+        private let itatiaia = address("https://pt.wikipedia.org/wiki/Parque_Nacional_do_Itatiaia")
+
+        private let question = "Quantos dias leva e qual é a parte mais difícil?"
+
+        private var article: String {
+            let url = Bundle.main.url(forResource: "serra", withExtension: "html", subdirectory: "Example")
+            return url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        }
+
+        private func note(_ title: String, _ paragraphs: [String]) -> String {
+            let body = "<article><h1>\(title)</h1>" + paragraphs.map { "<p class=\"gap\">\($0)</p>" }.joined() + "</article>"
+            guard let start = article.range(of: "<main>"), let end = article.range(of: "</main>") else { return body }
+            return article.replacingCharacters(in: start.upperBound..<end.lowerBound, with: body)
+                .replacingOccurrences(of: "<title>Parque Nacional da Serra dos Órgãos</title>", with: "<title>\(title)</title>")
+        }
+
+        private let nuvensText = [
+            "O primeiro dia é só subida. A mata fecha, depois abre, e a neblina decide o que você vai ver.",
+            "O abrigo do Açu fica cheio cedo nos fins de semana de inverno.",
+            "Leve água para o começo do segundo dia.",
+            "Depois dos Castelos do Açu, a trilha entra nos campos de altitude e o mato baixo deixa ver a serra inteira.",
+            "Dali até a Pedra do Sino, o caminho é de pedra, vento e pouca sombra.",
+        ]
+        private let travessiaText = [
+            "O roteiro clássico: Petrópolis até os Castelos do Açu, depois Pedra do Sino, depois Teresópolis.",
+            "O segundo dia é quase todo em campos de altitude.",
+            "São cerca de 30 quilômetros, quase sempre em três dias.",
+        ]
+
+        private var pages: [URL: String] {
+            [
+                serra: article,
+                travessia: note("Travessia Petrópolis–Teresópolis em três dias", travessiaText),
+                previsao: note("Previsão para Teresópolis", ["Manhã de neblina, tarde com pancadas de chuva."]),
+                polvilho: note("Polvilho azedo ou doce", ["O azedo cresce mais e dá casca; o doce deixa macio."]),
+                nuvens: note("Um caminho entre as nuvens na Serra dos Órgãos", nuvensText),
+            ]
+        }
+
+        // MARK: - The example day
+
+        private func visit(_ title: String, _ url: String, pages: Int, minutesAgo: Double, earliest: Double) {
+            // Never before today began, even when the pictures are taken just after midnight.
+            let start = max(day.addingTimeInterval(earliest * 60), now.addingTimeInterval(-minutesAgo * 60))
+            let tab = UUID()
+            var parent: Int64?
+            for index in 0..<pages {
+                let address = URL(string: index == 0 ? url : "\(url)/\(index)")!
+                parent = try? browser.store.addVisit(
+                    tab: tab, url: address, title: index == 0 ? title : "\(title), parte \(index + 1)", parent: parent,
+                    now: start.addingTimeInterval(Double(index)))
+            }
+        }
+
+        private func seed() {
+            let store = browser.store
+            visit("Parcelar DAS atrasado do MEI", "https://www.gov.br/mei", pages: 3, minutesAgo: 500, earliest: 0.1)
+            visit("Polvilho azedo ou doce", "https://panelinha.com.br/polvilho", pages: 4, minutesAgo: 190, earliest: 0.2)
+
+            // Yesterday, and sites opened often, for the new tab page.
+            let yesterday = day.addingTimeInterval(-12 * 3600)
+            for (title, url, count) in [
+                ("Geladeira que gasta menos", "https://www.gov.br/geladeira", 6),
+                ("Rabanada de forno", "https://panelinha.com.br/rabanada", 3),
+                ("Animar uma lista no Mac", "https://github.com/lista", 9),
+            ] {
+                var parent: Int64?
+                let tab = UUID()
+                for index in 0..<count {
+                    parent = try? store.addVisit(
+                        tab: tab, url: URL(string: index == 0 ? url : "\(url)/\(index)")!,
+                        title: title, parent: parent, now: yesterday.addingTimeInterval(Double(index)))
+                }
+            }
+            for (url, count) in [("https://oeco.org.br/", 4), ("https://portal.inmet.gov.br/", 3)] {
+                for index in 0..<count {
+                    _ = try? store.addVisit(
+                        tab: UUID(), url: URL(string: url)!, title: "", parent: nil,
+                        now: day.addingTimeInterval(-(48 + Double(index)) * 3600))
+                }
+            }
+
+            func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
+            for when in [ago(5), ago(2)] {
+                try? store.remember(
+                    url: nuvens, title: "Um caminho entre as nuvens na Serra dos Órgãos", paragraphs: nuvensText,
+                    seconds: 330, scroll: 1, search: "trekking no rio", now: when)
+            }
+            try? store.remember(
+                url: travessia, title: "Travessia Petrópolis–Teresópolis em três dias", paragraphs: travessiaText,
+                seconds: 360, scroll: 0.9, search: "travessia petrópolis dias", now: now.addingTimeInterval(-600))
+            try? store.remember(
+                url: itatiaia, title: "Parque Nacional do Itatiaia",
+                paragraphs: ["Na parte alta ficam os campos de altitude."], seconds: 120, scroll: 0.6, search: nil,
+                now: ago(130))
+
+            for (url, title) in [
+                ("https://www.gov.br/empresas-e-negocios", "Portal do Empreendedor"),
+                ("https://panelinha.com.br/receita/bolo-de-fuba", "Bolo de fubá cremoso"),
+                (previsao.absoluteString, "Previsão para Teresópolis"),
+            ] {
+                _ = try? store.toggleFavorite(URL(string: url)!, title: title)
+            }
+
+            let downloads = browser.folders.downloads
+            try? FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+            for (name, size, when) in [("ficha-de-visita.pdf", 214_000, ago(1)), ("guia-das.pdf", 820_000, now)] {
+                let file = downloads.appending(path: name)
+                FileManager.default.createFile(atPath: file.path, contents: Data(count: size))
+                if let id = try? store.addDownload(name: name, path: file.path, url: previsao, now: when) {
+                    try? store.finishDownload(id, bytes: Int64(size))
+                }
+            }
+        }
+
+        // MARK: - Pictures
+
+        private func loaded(_ model: BrowserModel) async {
+            await Snapshot.wait(20) { model.activePage.map { !$0.web.isLoading && $0.web.url != nil } ?? true }
+            await Snapshot.pause(500)
+        }
+
+        private func shot(_ name: String, _ window: BrowserWindow, size: CGSize = Tela.janela.inicial) async {
+            for dark in [false, true] {
+                if !window.model.isPrivate {
+                    NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                } else if !dark {
+                    continue
+                }
+                await Snapshot.arrange(window, size: size)
+                await Snapshot.pause(900)
+                let file = folder.appending(path: "\(name)\(dark && !window.model.isPrivate ? "-escuro" : "").png")
+                do {
+                    try await capture(window, to: file)
+                    print(file.lastPathComponent, Int(window.frame.width), "x", Int(window.frame.height))
+                } catch {
+                    passed = false
+                    print(file.lastPathComponent, "failed:", error.localizedDescription)
+                }
+                fflush(stdout)
+            }
+            NSApp.appearance = NSAppearance(named: .aqua)
+        }
+
+        private func capture(_ window: NSWindow, to file: URL) async throws {
+            let content = try await SCShareableContent.currentProcess
+            guard let target = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            let settings = SCStreamConfiguration()
+            settings.width = Int(window.frame.width * 2)
+            settings.height = Int(window.frame.height * 2)
+            settings.showsCursor = false
+            settings.ignoreShadowsSingleWindow = true
+            settings.colorSpaceName = CGColorSpace.sRGB
+            let image = try await SCScreenshotManager.captureImage(
+                contentFilter: SCContentFilter(desktopIndependentWindow: target), configuration: settings)
+            guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try png.write(to: file)
+        }
+
+        private func saved(_ url: URL, _ title: String, active: Bool = false) -> Store.SavedTab {
+            Store.SavedTab(url: url, title: title, letter: Site.letter(url), state: nil, active: active)
+        }
+
+        private var guideTabs: [Store.SavedTab] {
+            [
+                saved(serra, "Serra dos Órgãos", active: true), saved(travessia, "Petrópolis–Teresópolis"),
+                saved(previsao, "Previsão para Teresópolis"), saved(polvilho, "Polvilho azedo ou doce"),
+            ]
+        }
+
+        func take() async -> Bool {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            // So that the mouse resting over the window does not light anything up in the pictures.
+            Hover.ignored = true
+            TabPage.assumeVisible = true
+            TabPage.simulated = pages
+            NSApp.appearance = NSAppearance(named: .aqua)
+
+            let window = app.makeWindow()
+            await shot("primeira-vez", window)
+            browser.welcome()
+            seed()
+            window.performClose(nil)
+
+            let main = app.makeWindow(tabs: guideTabs)
+            let tabs = main.model
+            await loaded(tabs)
+            // The way to the article: a search, a page from its results and a link from there.
+            if browser.searchbr != nil {
+                tabs.search(.searchbr, "travessia petrópolis dias")
+            } else {
+                tabs.go(travessia)
+            }
+            await Snapshot.wait(20) { tabs.activePage?.web.url?.scheme != "https" }
+            await loaded(tabs)
+            tabs.go(travessia, arrival: .link)
+            await loaded(tabs)
+            if let visit = tabs.activePage?.visit { try? browser.store.addVisitSeconds(visit, 360) }
+            tabs.go(serra, arrival: .link)
+            await loaded(tabs)
+            tabs.activePage?.tick(secondsToRead: 1)
+            await Snapshot.wait { self.browser.store.rememberedPage(self.serra) != nil }
+            browser.changed()
+            await shot("pagina-com-caminho", main)
+
+            tabs.openCommand("serra dos ór")
+            await shot("barra-de-comando", main)
+            tabs.command = nil
+
+            tabs.openFind()
+            tabs.findText = "campos de altitude"
+            tabs.find(backwards: false)
+            await shot("buscar-na-pagina", main)
+            tabs.closeFind()
+
+            tabs.toggle(.memory)
+            tabs.memoryQuery = "campos de altitude"
+            if let hit = browser.store.recall("campos de altitude").first(where: { $0.page.url == nuvens }) {
+                tabs.openHit(hit)
+                await loaded(tabs)
+                tabs.explained = hit.id
+            }
+            await shot("memoria", main)
+            tabs.go(serra, arrival: .link)
+            await loaded(tabs)
+
+            tabs.toggle(.ask)
+            tabs.ask(question)
+            await Snapshot.wait(90) { tabs.questions.last?.answer != nil }
+            print("resposta:", tabs.questions.last?.answer?.text ?? "sem resposta")
+            await shot("perguntar", main)
+
+            for (panel, name) in [(Panel.favorites, "favoritos"), (.downloads, "baixados"), (.settings, "ajustes")] {
+                tabs.toggle(panel)
+                await shot(name, main)
+            }
+            tabs.toggle(.settings)
+
+            if browser.searchbr != nil {
+                tabs.search(.searchbr, "travessia petrópolis")
+                await Snapshot.wait(20) { tabs.activePage?.web.url?.scheme == "koklo" }
+                await loaded(tabs)
+                await shot("busca-searchbr", main)
+            }
+
+            tabs.go(previsao)
+            await loaded(tabs)
+            tabs.activePage?.failure = TabPage.Failure(
+                title: "Sem internet agora", message: "Esta página não abriu. O que você já leu continua aqui.",
+                address: previsao)
+            await shot("sem-internet", main)
+            tabs.activePage?.failure = nil
+
+            tabs.go(serra)
+            await loaded(tabs)
+            tabs.toggle(.path)
+            await shot("janela-estreita", main, size: CGSize(width: 900, height: 680))
+
+            tabs.newTab()
+            tabs.panel = nil
+            await shot("nova-aba", main)
+            tabs.type("serra", inBar: false)
+            await shot("nova-aba-digitando", main)
+            tabs.field = CommandState()
+
+            for _ in 0..<9 { tabs.newTab() }
+            tabs.select(number: 1)
+            await loaded(tabs)
+            await shot("muitas-abas", main)
+
+            let secret = app.makeWindow(isPrivate: true)
+            await shot("janela-privada", secret)
+            secret.performClose(nil)
+
+            try? browser.store.forgetEverything()
+            main.performClose(nil)
+            let empty = app.makeWindow()
+            empty.model.panel = .path
+            browser.changed()
+            await shot("caminho-vazio", empty)
+            return passed
+        }
+    }
+#endif

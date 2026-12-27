@@ -1,0 +1,358 @@
+import AppKit
+import KokloCore
+import Observation
+import WebKit
+
+/// One tab's web view and what it is doing.
+@MainActor @Observable
+final class TabPage: NSObject {
+    struct Failure: Equatable {
+        var title: String
+        var message: String
+        var address: URL?
+    }
+
+    /// How the next page was asked for, which decides whether it continues the way or starts another.
+    enum Arrival {
+        case typed, link, history, reload, restore, other
+    }
+
+    #if DEBUG
+        /// Pictures use these pages instead of the network.
+        static var simulated: [URL: String] = [:]
+        /// Self tests count reading even when the screen is off.
+        static var assumeVisible = false
+    #endif
+
+    let id: UUID
+    @ObservationIgnored let web: WKWebView
+    @ObservationIgnored weak var model: BrowserModel?
+
+    private(set) var url: URL?
+    private(set) var isLoading = false
+    private(set) var progress = 0.0
+    private(set) var canGoBack = false
+    private(set) var canGoForward = false
+    var failure: Failure?
+    /// The record of the page on screen, in the Path.
+    private(set) var visit: Int64?
+
+    @ObservationIgnored var arrival = Arrival.other
+    /// The address the app itself is loading.
+    @ObservationIgnored var asked: URL?
+    @ObservationIgnored private var watches: [NSKeyValueObservation] = []
+    @ObservationIgnored private var visitStarted = Date.distantPast
+    /// A paragraph to scroll to once the page is in, when it was opened from the memory.
+    @ObservationIgnored var reveal: MemoryHit?
+
+    // Reading of the page on screen.
+    @ObservationIgnored private var secondsHere: TimeInterval = 0
+    @ObservationIgnored private var unwrittenVisit: TimeInterval = 0
+    @ObservationIgnored private var unwrittenMemory: TimeInterval = 0
+    @ObservationIgnored private var scrolled = 0.0
+    /// The address whose text was kept.
+    @ObservationIgnored private var kept: URL?
+
+    init(id: UUID, model: BrowserModel, configuration: WKWebViewConfiguration, opener: Int64? = nil) {
+        self.id = id
+        self.model = model
+        web = WKWebView(frame: .zero, configuration: configuration)
+        visit = opener
+        super.init()
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        web.allowsBackForwardNavigationGestures = true
+        web.allowsMagnification = true
+        web.underPageBackgroundColor = NSColor(Cor.pagina)
+        watches = [
+            watch(\.url), watch(\.title), watch(\.isLoading), watch(\.estimatedProgress), watch(\.canGoBack),
+            watch(\.canGoForward),
+        ]
+    }
+
+    private func watch<Value>(_ property: KeyPath<WKWebView, Value>) -> NSKeyValueObservation {
+        web.observe(property) { [weak self] _, _ in
+            // WebKit changes these on the main thread.
+            MainActor.assumeIsolated { self?.sync() }
+        }
+    }
+
+    private func sync() {
+        if isLoading != web.isLoading { isLoading = web.isLoading }
+        progress = web.estimatedProgress
+        canGoBack = web.canGoBack
+        canGoForward = web.canGoForward
+        if let new = web.url, new != url, !web.isLoading, let old = url {
+            // The page changed its own address without loading anything (a single page app, or an anchor).
+            url = new
+            if Store.pageKey(new) != Store.pageKey(old) {
+                flush()
+                resetReading()
+                if arrival == .other { arrival = .link }
+                record(new)
+                arrival = .other
+            }
+        }
+        if let visit, let title = web.title, !title.isEmpty, web.url == url, model?.isPrivate == false {
+            try? model?.app.store.setVisitTitle(visit, title)
+        }
+        model?.tabChanged(self)
+    }
+
+    var title: String {
+        if let url, let search = SearchEngine.search(in: url), search.engine == .searchbr { return search.query }
+        if let title = web.title, !title.isEmpty { return title }
+        return url.map(Site.name) ?? "Nova aba"
+    }
+
+    // MARK: - Moving
+
+    func load(_ address: URL, arrival: Arrival = .typed) {
+        failure = nil
+        self.arrival = arrival
+        url = address
+        #if DEBUG
+            if let html = Self.simulated[address] {
+                web.loadSimulatedRequest(URLRequest(url: address), responseHTML: html)
+                model?.tabChanged(self)
+                return
+            }
+        #endif
+        if address.isFileURL {
+            web.loadFileURL(address, allowingReadAccessTo: address)
+        } else {
+            asked = address
+            web.load(URLRequest(url: address))
+        }
+        model?.tabChanged(self)
+    }
+
+    /// Brings back the back and forward list and the page a tab had.
+    func restore(state: Data?, address: URL?) {
+        if let state {
+            arrival = .restore
+            url = address
+            web.interactionState = state
+        } else if let address {
+            load(address, arrival: .restore)
+        }
+    }
+
+    var state: Data? { web.interactionState as? Data }
+
+    func back() {
+        guard web.canGoBack else { return }
+        failure = nil
+        arrival = .history
+        web.goBack()
+    }
+
+    func forward() {
+        guard web.canGoForward else { return }
+        failure = nil
+        arrival = .history
+        web.goForward()
+    }
+
+    func reload() {
+        if let address = failure?.address {
+            load(address, arrival: .reload)
+        } else {
+            arrival = .reload
+            web.reload()
+        }
+    }
+
+    func stop() { web.stopLoading() }
+
+    // MARK: - The Path
+
+    private func record(_ address: URL) {
+        guard let model, !model.isPrivate, ["http", "https", "koklo"].contains(address.scheme ?? "") else {
+            visit = nil
+            return
+        }
+        let store = model.app.store
+        let now = Date()
+        var parent: Int64?
+        switch arrival {
+        case .reload:
+            if visit != nil { return }
+        case .history, .restore:
+            if let old = store.latestVisit(of: address, since: Calendar.current.startOfDay(for: now)) {
+                visit = old
+                model.app.changed()
+                return
+            }
+        case .typed:
+            break
+        case .link:
+            parent = visit
+        case .other:
+            // A page that sends you on as soon as it opens is one step.
+            if let visit, now.timeIntervalSince(visitStarted) < 1.5 {
+                try? store.replaceVisit(visit, url: address)
+                model.app.changed()
+                return
+            }
+            parent = visit
+        }
+        visit = try? store.addVisit(tab: id, url: address, title: "", parent: parent, now: now)
+        visitStarted = now
+        model.app.changed()
+    }
+
+    // MARK: - Reading
+
+    private func resetReading() {
+        secondsHere = 0
+        unwrittenVisit = 0
+        unwrittenMemory = 0
+        scrolled = 0
+        kept = nil
+    }
+
+    private var onScreen: Bool {
+        #if DEBUG
+            if Self.assumeVisible { return true }
+        #endif
+        return web.window?.occlusionState.contains(.visible) == true
+    }
+
+    /// One second with the page on screen.
+    func tick(secondsToRead: TimeInterval) {
+        guard let model, !model.isPrivate, let address = web.url, ["http", "https"].contains(address.scheme ?? ""),
+            failure == nil, !web.isLoading, onScreen
+        else { return }
+        secondsHere += 1
+        unwrittenVisit += 1
+        unwrittenMemory += 1
+        if unwrittenVisit >= 5 { writeVisitTime() }
+        Task {
+            let result = try? await web.callAsyncJavaScript(Scripts.scroll, contentWorld: Scripts.world)
+            guard let numbers = result as? [Double], numbers.count == 2, web.url == address else { return }
+            scrolled = max(scrolled, numbers[0])
+            let read = secondsHere >= secondsToRead || (numbers[1] == 1 && scrolled > 0.5)
+            // Read once, and once more a minute in, for pages that fill themselves slowly.
+            if read, kept != address || secondsHere == max(60, secondsToRead * 4) {
+                await keep(address)
+            } else if kept == address, unwrittenMemory >= 5 {
+                writeMemoryTime()
+            }
+        }
+    }
+
+    /// Writes the page's text to the memory.
+    private func keep(_ address: URL) async {
+        guard let model, !model.isPrivate, model.app.remembers else { return }
+        let store = model.app.store
+        guard !store.isExcluded(address) else { return }
+        kept = address
+        let result = try? await web.callAsyncJavaScript(Scripts.text, contentWorld: Scripts.world)
+        guard let paragraphs = result as? [String], !paragraphs.isEmpty, web.url == address else { return }
+        let way = PathBuilder.steps(to: visit, in: store.visits(onDayOf: Date(), calendar: .current))
+        let search = way.first.flatMap { SearchEngine.search(in: $0.url)?.query }
+        let seconds = store.rememberedPage(address) == nil ? secondsHere : unwrittenMemory
+        unwrittenMemory = 0
+        try? store.remember(
+            url: address, title: title, paragraphs: paragraphs, seconds: seconds, scroll: scrolled, search: search)
+        model.app.changed()
+    }
+
+    private func writeVisitTime() {
+        if let visit, unwrittenVisit > 0 { try? model?.app.store.addVisitSeconds(visit, unwrittenVisit) }
+        unwrittenVisit = 0
+    }
+
+    private func writeMemoryTime() {
+        if let kept, unwrittenMemory > 0 {
+            try? model?.app.store.addReading(url: kept, seconds: unwrittenMemory, scroll: scrolled)
+        }
+        unwrittenMemory = 0
+    }
+
+    /// Writes what is still only in hand. Called on leaving a page, closing its tab and quitting.
+    func flush() {
+        guard model?.isPrivate == false else { return }
+        writeVisitTime()
+        writeMemoryTime()
+    }
+
+    // MARK: - What the delegates report
+
+    func committed() {
+        guard let address = web.url else { return }
+        flush()
+        resetReading()
+        url = address
+        failure = nil
+        record(address)
+        arrival = .other
+        model?.arrived(self)
+        model?.tabChanged(self)
+    }
+
+    func finished() {
+        guard let address = web.url else { return }
+        if let visit, let title = web.title, !title.isEmpty, model?.isPrivate == false {
+            try? model?.app.store.setVisitTitle(visit, title)
+            model?.app.changed()
+        }
+        if let hit = reveal, Store.pageKey(address) == Store.pageKey(hit.page.url) {
+            reveal = nil
+            if hit.paragraph > 0 {
+                Task {
+                    _ = try? await web.callAsyncJavaScript(
+                        Scripts.show, arguments: ["sentence": hit.text, "words": hit.words],
+                        contentWorld: Scripts.world)
+                }
+            }
+        }
+        if address.scheme == "http" || address.scheme == "https" {
+            Task {
+                let link = try? await web.callAsyncJavaScript(Scripts.icon, contentWorld: Scripts.world) as? String
+                model?.app.icons.fetch(
+                    for: address, link: link.flatMap(URL.init(string:)), keep: model?.isPrivate == false)
+            }
+        }
+        model?.tabChanged(self)
+    }
+
+    func failed(_ error: any Error) {
+        let error = error as NSError
+        // Stopped by the person, or turned into a download.
+        if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
+        if error.domain == "WebKitErrorDomain" && (error.code == 102 || error.code == 204) { return }
+        let address = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL ?? url
+        let title =
+            switch (error.domain, error.code) {
+            case (NSURLErrorDomain, NSURLErrorNotConnectedToInternet), (NSURLErrorDomain, NSURLErrorDataNotAllowed):
+                "Sem internet agora"
+            case (NSURLErrorDomain, NSURLErrorCannotFindHost), (NSURLErrorDomain, NSURLErrorDNSLookupFailed):
+                "Não achei esse endereço"
+            case (NSURLErrorDomain, NSURLErrorTimedOut): "O site demorou demais"
+            case (NSURLErrorDomain, NSURLErrorCannotConnectToHost): "O site não respondeu"
+            case (NSURLErrorDomain, -1206 ... -1200): "A conexão não é segura"
+            default: "Esta página não abriu"
+            }
+        let message =
+            title == "Sem internet agora"
+            ? "Esta página não abriu. O que você já leu continua aqui."
+            : "Confira o endereço ou tente de novo. O que você já leu continua aqui."
+        url = address
+        failure = Failure(title: title, message: message, address: address)
+        model?.tabChanged(self)
+    }
+
+    /// The tab is going away.
+    func shutDown() {
+        flush()
+        watches = []
+        web.stopLoading()
+        web.navigationDelegate = nil
+        web.uiDelegate = nil
+        // Stops sound and video at once.
+        web.loadHTMLString("", baseURL: nil)
+        web.removeFromSuperview()
+    }
+}

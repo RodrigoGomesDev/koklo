@@ -116,6 +116,136 @@ struct WindowDrag: NSViewRepresentable {
     func updateNSView(_ view: Surface, context: Context) {}
 }
 
+/// A site's icon in its circle, or the first letter of its name while there is none.
+struct SiteCircle: View {
+    let icons: SiteIcons
+    let url: URL?
+    let letter: String
+    let side: CGFloat
+    let size: CGFloat
+    var weight: CGFloat = 700
+    var fill = Cor.circuloSite
+
+    var body: some View {
+        if let image = icons.image(for: url) {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .frame(width: side * 0.62, height: side * 0.62)
+                .clipShape(RoundedRectangle(cornerRadius: side * 0.1))
+                .frame(width: side, height: side)
+                .background(side > 30 ? fill : .clear, in: Circle())
+                .accessibilityHidden(true)
+        } else {
+            LetterCircle(letter: letter, side: side, size: size, weight: weight, fill: fill)
+        }
+    }
+}
+
+/// The filled and the soft capsule buttons of the guide.
+struct CapsuleButton: View {
+    let title: String
+    var filled = false
+    var height: CGFloat = 44
+    var wide = false
+    let action: () -> Void
+    @Local private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Fonts.font(14.5, 600))
+                .padding(.horizontal, 22)
+                .frame(maxWidth: wide ? .infinity : nil)
+                .frame(height: height)
+                .foregroundStyle(filled ? Cor.sobreAtivo : Cor.texto)
+                .background(fill, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .hovering { hover = $0 }
+    }
+
+    private var fill: Color {
+        if filled { return hover ? Cor.ativoAoPassar : Cor.ativo }
+        return hover ? Cor.apertado : Cor.selecao
+    }
+}
+
+/// A text button in the softer color, such as "Por que aqui?".
+struct QuietButton: View {
+    let title: String
+    var size: CGFloat = 14.5
+    let action: () -> Void
+    @Local private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(Fonts.font(size, 600))
+                .foregroundStyle(hover ? Cor.texto : Cor.apoio)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hovering { hover = $0 }
+    }
+}
+
+/// A row with the guide's hover and selection backgrounds.
+struct RowButton<Content: View>: View {
+    var selected = false
+    var height: CGFloat? = Medida.linha.altura
+    var corner = Medida.linha.canto
+    var inset = Medida.linha.recuo
+    var rest = Color.clear
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+    @Local private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            content()
+                .padding(.horizontal, inset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: height)
+                .frame(minHeight: height == nil ? 0 : nil)
+                .background(
+                    selected ? Cor.selecao : hover ? Cor.aoPassar : rest,
+                    in: RoundedRectangle(cornerRadius: corner, style: .circular)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hovering { hover = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Nothing to show yet: the snail, a short line and what to do.
+struct EmptyNote: View {
+    let title: String
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Snail(side: Tela.painel.vazioCaracol)
+            Text(title)
+                .font(Fonts.font(Tela.painel.vazioTitulo, Tela.painel.vazioTituloPeso))
+                .padding(.top, Tela.painel.vazioVao)
+                .padding(.bottom, Tela.painel.vazioTituloBase)
+            Text(text)
+                .font(Fonts.font(Tela.painel.vazioTexto, Tipo.detalhe.weight))
+                .lineSpacing(Tela.painel.vazioEntrelinha)
+                .foregroundStyle(Cor.apoio)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Tela.painel.subtituloLado)
+    }
+}
+
 /// A circle with the first letter of a site, until real site icons arrive.
 struct LetterCircle: View {
     let letter: String

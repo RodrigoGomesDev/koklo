@@ -49,14 +49,18 @@ extension Color {
     static func font(_ size: CGFloat, _ weight: CGFloat) -> Font {
         let key = "\(size)/\(weight)"
         if let cached = cache[key] { return cached }
+        let font = Font(nsFont(size, weight) as CTFont)
+        cache[key] = font
+        return font
+    }
+
+    static func nsFont(_ size: CGFloat, _ weight: CGFloat) -> NSFont {
         let weightAxis = 0x7767_6874  // "wght"
         let descriptor = NSFontDescriptor(fontAttributes: [
             .family: Tipo.familia,
             NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: weight],
         ])
-        let font = Font((NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size)) as CTFont)
-        cache[key] = font
-        return font
+        return NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size)
     }
 }
 

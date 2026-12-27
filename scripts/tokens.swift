@@ -55,6 +55,13 @@ for key in light.keys.sorted() {
     let increased = key == "apoio" ? ", increased: (\(hex(light["texto"]!)), \(hex(dark["texto"]!)))" : ""
     out.append("    static let \(key) = Color.dynamic(\(hex(light[key]!)), \(hex(dark[key]!))\(increased))")
 }
+out.append("")
+out.append("    /// The same colors as text, for the app's own web pages.")
+out.append("    static let hex: [String: (String, String)] = [")
+for key in light.keys.sorted() {
+    out.append("        \"\(key)\": (\"\(light[key] as! String)\", \"\(dark[key] as! String)\"),")
+}
+out.append("    ]")
 out.append("}")
 out.append("")
 

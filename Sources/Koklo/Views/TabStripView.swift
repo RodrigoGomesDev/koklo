@@ -7,7 +7,8 @@ struct TabStripView: View {
     var body: some View {
         GeometryReader { area in
             let plus = Tela.botaoNovaAba.lado + Tela.botaoNovaAba.margem + Tela.abas.vao
-            let available = area.size.width - Tela.abas.esquerda - Tela.abas.direita - plus
+            let marker = model.isPrivate ? Tela.abas.marcaPrivada : 0
+            let available = area.size.width - Tela.abas.esquerda - Tela.abas.direita - plus - marker
             let count = model.strip.tabs.count
             let width = TabLayout.width(
                 count: count, available: available, gap: Tela.abas.vao,
@@ -32,8 +33,17 @@ struct TabStripView: View {
                 ) { model.newTab() }
                 .padding(.leading, Tela.botaoNovaAba.margem)
                 Spacer(minLength: 0)
+                if model.isPrivate {
+                    Text("Privada")
+                        .font(Fonts.font(Tipo.detalhe.size, Tipo.abaAtiva.weight))
+                        .padding(.horizontal, Tela.abas.recuoEsquerdo)
+                        .frame(height: Tela.botaoNovaAba.lado)
+                        .background(Cor.selecao, in: Capsule())
+                        .accessibilityLabel("Janela privada")
+                }
             }
             .padding(.leading, Tela.abas.esquerda)
+            .padding(.trailing, model.isPrivate ? Tela.abas.direita : 0)
             .padding(.top, Tela.abas.topo)
         }
         .background(WindowDrag())
@@ -47,34 +57,43 @@ struct TabStripView: View {
                 // A hairline separates two resting tabs.
                 let next = index + 1 < tabs.count ? tabs[index + 1].id : nil
                 TabItem(
-                    tab: tab, active: tab.id == active, divider: tab.id != active && next != nil && next != active,
-                    select: { model.select(tab.id) }, close: { model.close(tab.id) }
+                    model: model, tab: tab, position: (index + 1, tabs.count), active: tab.id == active,
+                    divider: tab.id != active && next != nil && next != active
                 )
                 .frame(width: width)
                 .zIndex(tab.id == active ? 1 : 0)
                 .id(tab.id)
-                .transition(.scale(scale: 0, anchor: .leading))
+                // Not from zero: AppKit cannot work with a view squeezed to nothing.
+                .transition(.scale(scale: 0.02, anchor: .leading))
             }
         }
     }
 }
 
 private struct TabItem: View {
+    let model: BrowserModel
     let tab: BrowserTab
+    let position: (Int, Int)
     let active: Bool
     let divider: Bool
-    let select: () -> Void
-    let close: () -> Void
     @Local private var hover = false
 
     var body: some View {
+        let page = model.loadedPage(tab.id)
+        let loading = page?.isLoading == true
         HStack(spacing: Tela.abas.vaoInterno) {
-            Button(action: select) {
+            Button {
+                model.select(tab.id)
+            } label: {
                 HStack(spacing: Tela.abas.vaoInterno) {
-                    if tab.isNew {
+                    if loading {
+                        SnailSpinner(progress: page?.progress, side: Tela.abas.icone)
+                    } else if tab.isNew {
                         Snail(side: Tela.abas.icone)
                     } else {
-                        LetterCircle(letter: tab.letter, side: Tela.abas.icone, size: Tela.abas.letra, weight: 700)
+                        SiteCircle(
+                            icons: model.app.icons, url: tab.url, letter: tab.letter, side: Tela.abas.icone,
+                            size: Tela.abas.letra)
                     }
                     Text(tab.title)
                         .font(active ? Tipo.abaAtiva.font : Tipo.abaParada.font)
@@ -86,11 +105,14 @@ private struct TabItem: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(active ? .isSelected : [])
+            .accessibilityLabel(
+                "\(tab.title), aba \(position.0) de \(position.1)\(loading ? ", carregando" : "")")
 
             if active || hover {
                 RoundButton(
                     symbol: "xmark", label: "Fechar aba", side: Tela.abas.fechar,
-                    pointSize: Tela.abas.fecharPonto, action: close)
+                    pointSize: Tela.abas.fecharPonto
+                ) { model.close(tab.id) }
             }
         }
         .padding(.leading, Tela.abas.recuoEsquerdo)
@@ -115,6 +137,21 @@ private struct TabItem: View {
         }
         .hovering { hover = $0 }
         .help(tab.title)
+        .draggable(tab.id.uuidString) {
+            Text(tab.title).font(Tipo.abaAtiva.font).padding(Tela.abas.recuoEsquerdo)
+                .background(Cor.superficie, in: Capsule())
+        }
+        .dropDestination(for: String.self) { items, _ in
+            guard let dragged = items.first.flatMap(UUID.init(uuidString:)) else { return false }
+            model.move(dragged, to: tab.id)
+            return true
+        }
+        .contextMenu {
+            Button("Nova Aba") { model.newTab() }
+            Button("Duplicar Aba") { if let url = tab.url { model.openInNewTab(url) } }.disabled(tab.url == nil)
+            Divider()
+            Button("Fechar Aba") { model.close(tab.id) }
+        }
     }
 }
 

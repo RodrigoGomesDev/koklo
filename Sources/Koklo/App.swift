@@ -1,4 +1,5 @@
 import AppKit
+import KokloCore
 import SwiftUI
 
 @main
@@ -14,50 +15,185 @@ enum Koklo {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = BrowserModel()
-    private var window: BrowserWindow?
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private(set) var browser: Browser!
+    private(set) var windows: [BrowserWindow] = []
+    /// Links asked for before the app was ready.
+    private var asked: [URL] = []
+    private var clock: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Fonts.register()
+        do {
+            browser = try Browser(folders: .standard())
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "O Koklo não conseguiu abrir seus dados"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
         NSApp.mainMenu = MainMenu.make()
-        showWindow()
         #if DEBUG
-            if Snapshot.requested, let window {
-                Snapshot.run(window: window, model: model)
+            if Snapshot.requested {
+                Snapshot.run(self)
                 return
             }
         #endif
+        restoreWindows()
+        open(asked)
+        asked = []
+        startClock()
         NSApp.activate()
     }
 
+    func startClock() {
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.browser.tick() }
+        }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if !hasVisibleWindows { showWindow() }
+        if !hasVisibleWindows {
+            if let window = windows.first {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                restoreWindows()
+            }
+        }
         return false
     }
 
-    private func showWindow() {
-        let window = self.window ?? BrowserWindow(model: model)
-        self.window = window
-        window.makeKeyAndOrderFront(nil)
-        window.placeTrafficLights()
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if browser == nil { asked += urls } else { open(urls) }
     }
 
-    @objc func newTab(_ sender: Any?) {
-        showWindow()
-        model.newTab()
+    func applicationDidResignActive(_ notification: Notification) { browser?.flush() }
+
+    func applicationWillTerminate(_ notification: Notification) { browser?.flush() }
+
+    // MARK: - Windows
+
+    /// The windows and tabs from the last time, or one window with a new tab.
+    func restoreWindows() {
+        let saved = browser.store.loadSession()
+        if saved.isEmpty {
+            makeWindow()
+        } else {
+            saved.forEach { makeWindow(tabs: $0) }
+        }
     }
+
+    @discardableResult
+    func makeWindow(isPrivate: Bool = false, tabs: [Store.SavedTab] = []) -> BrowserWindow {
+        let model = BrowserModel(app: browser, isPrivate: isPrivate, tabs: tabs)
+        let window = BrowserWindow(model: model)
+        model.window = window
+        window.closed = { [weak self] in self?.closed($0) }
+        if let last = windows.last {
+            window.setFrameOrigin(NSPoint(x: last.frame.minX + 24, y: last.frame.minY - 24))
+        } else {
+            window.center()
+            window.setFrameAutosaveName("principal")
+        }
+        windows.append(window)
+        browser.register(model)
+        window.makeKeyAndOrderFront(nil)
+        window.placeTrafficLights()
+        model.showActive()
+        return window
+    }
+
+    private func closed(_ window: BrowserWindow) {
+        let model = window.model
+        // With the last window, what it had stays saved for the next launch.
+        let others = windows.contains { $0 !== window && !$0.model.isPrivate }
+        if others { model.closing = true }
+        model.flush()
+        browser.save()
+        browser.unregister(model)
+        windows.removeAll { $0 === window }
+    }
+
+    /// The window the menus act on.
+    var front: BrowserModel? {
+        (NSApp.keyWindow as? BrowserWindow ?? NSApp.mainWindow as? BrowserWindow)?.model
+    }
+
+    private func open(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        let window =
+            windows.last { !$0.model.isPrivate && $0.isMainWindow }
+            ?? windows.last { !$0.model.isPrivate } ?? makeWindow()
+        for url in urls {
+            if window.model.strip.active.isNew { window.model.go(url) } else { window.model.openInNewTab(url) }
+        }
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: - Menu actions
+
+    @objc func newTab(_ sender: Any?) {
+        if let model = front { model.newTab() } else { makeWindow() }
+    }
+
+    @objc func newWindow(_ sender: Any?) { makeWindow() }
+    @objc func newPrivateWindow(_ sender: Any?) { makeWindow(isPrivate: true) }
 
     /// Command-W closes the tab; on the only tab it closes the window, as other browsers do.
     @objc func closeTab(_ sender: Any?) {
-        guard let window, window.isKeyWindow else {
+        guard let window = NSApp.keyWindow as? BrowserWindow else {
             NSApp.keyWindow?.performClose(sender)
             return
         }
-        if !model.close(model.strip.activeID) { window.performClose(sender) }
+        window.model.close(window.model.strip.activeID)
     }
 
-    @objc func togglePath(_ sender: Any?) { model.togglePath() }
+    @objc func closeWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }
+    @objc func reopenTab(_ sender: Any?) { front?.reopen() }
+    @objc func openLocation(_ sender: Any?) { front?.openCommand() }
+    @objc func goBack(_ sender: Any?) { front?.back() }
+    @objc func goForward(_ sender: Any?) { front?.forward() }
+    @objc func reloadPage(_ sender: Any?) { front?.reload() }
+    @objc func stopPage(_ sender: Any?) { front?.stop() }
+    @objc func toggleFavorite(_ sender: Any?) { front?.toggleFavorite() }
+    @objc func showPath(_ sender: Any?) { front?.toggle(.path) }
+    @objc func showMemory(_ sender: Any?) { front?.toggle(.memory) }
+    @objc func showAsk(_ sender: Any?) { front?.toggle(.ask) }
+    @objc func showFavorites(_ sender: Any?) { front?.toggle(.favorites) }
+    @objc func showDownloads(_ sender: Any?) { front?.toggle(.downloads) }
+    @objc func showSettings(_ sender: Any?) { front?.toggle(.settings) }
+    @objc func searchMemory(_ sender: Any?) { front?.searchMemory() }
+    @objc func nextTab(_ sender: Any?) { front?.step(1) }
+    @objc func previousTab(_ sender: Any?) { front?.step(-1) }
+    @objc func pickTab(_ sender: NSMenuItem) { front?.select(number: sender.tag) }
+    @objc func findInPage(_ sender: Any?) { front?.openFind() }
+    @objc func findNext(_ sender: Any?) { front?.find(backwards: false) }
+    @objc func findPrevious(_ sender: Any?) { front?.find(backwards: true) }
+    @objc func zoomIn(_ sender: Any?) { front?.zoom(1) }
+    @objc func zoomOut(_ sender: Any?) { front?.zoom(-1) }
+    @objc func actualSize(_ sender: Any?) { front?.zoom(0) }
+    @objc func printPage(_ sender: Any?) { front?.printPage() }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        let model = front
+        let page = model?.activePage
+        switch item.action {
+        case #selector(goBack): return page?.canGoBack == true
+        case #selector(goForward): return page?.canGoForward == true
+        case #selector(stopPage): return page?.isLoading == true
+        case #selector(reloadPage), #selector(findInPage), #selector(findNext), #selector(findPrevious),
+            #selector(zoomIn), #selector(zoomOut), #selector(actualSize), #selector(printPage):
+            return page != nil
+        case #selector(toggleFavorite): return model?.currentURL != nil
+        case #selector(reopenTab): return model?.canReopen == true
+        case #selector(newTab), #selector(newWindow), #selector(newPrivateWindow), #selector(closeTab),
+            #selector(closeWindow):
+            return true
+        default: return model != nil
+        }
+    }
 }
 
 /// The menus use the Mac's own font and the usual names and shortcuts.
@@ -70,6 +206,8 @@ enum MainMenu {
                 [
                     item("Sobre o Koklo", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
                     .separator(),
+                    item("Ajustes…", #selector(AppDelegate.showSettings(_:)), ","),
+                    .separator(),
                     item("Ocultar o Koklo", #selector(NSApplication.hide(_:)), "h"),
                     item("Ocultar Outros", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
                     item("Mostrar Tudo", #selector(NSApplication.unhideAllApplications(_:))),
@@ -81,7 +219,15 @@ enum MainMenu {
                 "Arquivo",
                 [
                     item("Nova Aba", #selector(AppDelegate.newTab(_:)), "t"),
+                    item("Nova Janela", #selector(AppDelegate.newWindow(_:)), "n"),
+                    item("Nova Janela Privada", #selector(AppDelegate.newPrivateWindow(_:)), "n", [.command, .shift]),
+                    item("Reabrir Última Aba", #selector(AppDelegate.reopenTab(_:)), "t", [.command, .shift]),
+                    item("Ir para o Campo", #selector(AppDelegate.openLocation(_:)), "l"),
+                    .separator(),
                     item("Fechar Aba", #selector(AppDelegate.closeTab(_:)), "w"),
+                    item("Fechar Janela", #selector(AppDelegate.closeWindow(_:)), "w", [.command, .shift]),
+                    .separator(),
+                    item("Imprimir…", #selector(AppDelegate.printPage(_:)), "p"),
                 ]))
         bar.addItem(
             menu(
@@ -94,20 +240,54 @@ enum MainMenu {
                     item("Copiar", #selector(NSText.copy(_:)), "c"),
                     item("Colar", #selector(NSText.paste(_:)), "v"),
                     item("Selecionar Tudo", #selector(NSText.selectAll(_:)), "a"),
+                    .separator(),
+                    item("Buscar na Página…", #selector(AppDelegate.findInPage(_:)), "f"),
+                    item("Buscar Próximo", #selector(AppDelegate.findNext(_:)), "g"),
+                    item("Buscar Anterior", #selector(AppDelegate.findPrevious(_:)), "g", [.command, .shift]),
                 ]))
         bar.addItem(
             menu(
                 "Visualizar",
                 [
-                    item("Caminho", #selector(AppDelegate.togglePath(_:)), "1", [.command, .option]),
+                    item("Caminho", #selector(AppDelegate.showPath(_:)), "1", [.command, .option]),
+                    item("Memória", #selector(AppDelegate.showMemory(_:)), "2", [.command, .option]),
+                    item("Perguntar", #selector(AppDelegate.showAsk(_:)), "3", [.command, .option]),
+                    item("Buscar no que Já Li", #selector(AppDelegate.searchMemory(_:)), "f", [.command, .option]),
+                    item("Favoritos", #selector(AppDelegate.showFavorites(_:))),
+                    item("Baixados", #selector(AppDelegate.showDownloads(_:)), "l", [.command, .option]),
+                    .separator(),
+                    item("Recarregar", #selector(AppDelegate.reloadPage(_:)), "r"),
+                    item("Parar", #selector(AppDelegate.stopPage(_:)), "."),
+                    .separator(),
+                    item("Aumentar", #selector(AppDelegate.zoomIn(_:)), "+"),
+                    item("Diminuir", #selector(AppDelegate.zoomOut(_:)), "-"),
+                    item("Tamanho Real", #selector(AppDelegate.actualSize(_:)), "0"),
+                    .separator(),
                     item("Tela Cheia", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
                 ]))
-        let window = menu(
-            "Janela",
-            [
-                item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
-                item("Zoom", #selector(NSWindow.performZoom(_:))),
-            ])
+        bar.addItem(
+            menu(
+                "Histórico",
+                [
+                    item("Voltar", #selector(AppDelegate.goBack(_:)), "["),
+                    item("Avançar", #selector(AppDelegate.goForward(_:)), "]"),
+                    .separator(),
+                    item("Favoritar", #selector(AppDelegate.toggleFavorite(_:)), "d"),
+                ]))
+        var windowItems: [NSMenuItem] = [
+            item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+            .separator(),
+            item("Próxima Aba", #selector(AppDelegate.nextTab(_:)), "\t", [.control]),
+            item("Aba Anterior", #selector(AppDelegate.previousTab(_:)), "\t", [.control, .shift]),
+        ]
+        for number in 1...9 {
+            let pick = item(
+                number == 9 ? "Última Aba" : "Aba \(number)", #selector(AppDelegate.pickTab(_:)), "\(number)")
+            pick.tag = number
+            windowItems.append(pick)
+        }
+        let window = menu("Janela", windowItems)
         bar.addItem(window)
         NSApp.windowsMenu = window.submenu
         return bar

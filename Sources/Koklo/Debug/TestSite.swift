@@ -1,0 +1,104 @@
+#if DEBUG
+    import Foundation
+    import Network
+
+    /// A tiny web server on this Mac for the self test, so it never depends on the internet.
+    final class TestSite: @unchecked Sendable {
+        static let typedSecret = "segredo-campo-4821"
+        static let passwordSecret = "segredo-senha-9917"
+        static let noteSecret = "segredo-texto-3306"
+
+        private let listener: NWListener
+        private let queue = DispatchQueue(label: "koklo.test-site")
+
+        init() throws {
+            let parameters = NWParameters.tcp
+            parameters.requiredInterfaceType = .loopback
+            listener = try NWListener(using: parameters)
+        }
+
+        /// Starts and returns the address of the site.
+        func start() async -> URL {
+            listener.newConnectionHandler = { [weak self] connection in self?.serve(connection) }
+            let port: UInt16 = await withCheckedContinuation { continuation in
+                listener.stateUpdateHandler = { [weak self] state in
+                    guard state == .ready, let port = self?.listener.port?.rawValue else { return }
+                    self?.listener.stateUpdateHandler = nil
+                    continuation.resume(returning: port)
+                }
+                listener.start(queue: queue)
+            }
+            return URL(string: "http://127.0.0.1:\(port)")!
+        }
+
+        private func serve(_ connection: NWConnection) {
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { data, _, _, _ in
+                let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                let parts = request.split(separator: " ")
+                let path = parts.count > 1 ? String(parts[1].split(separator: "?")[0]) : "/"
+                let reply = Self.reply(path)
+                connection.send(content: reply, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+
+        private static func answer(_ status: String, _ headers: [String], _ body: Data) -> Data {
+            var head = "HTTP/1.1 \(status)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n"
+            headers.forEach { head += $0 + "\r\n" }
+            return Data((head + "\r\n").utf8) + body
+        }
+
+        private static func page(_ title: String, _ body: String) -> Data {
+            answer(
+                "200 OK", ["Content-Type: text/html; charset=utf-8"],
+                Data("<!doctype html><meta charset=\"utf-8\"><title>\(title)</title><body>\(body)".utf8))
+        }
+
+        private static func reply(_ path: String) -> Data {
+            let filler = (1...40).map { "<p>Parágrafo de enchimento número \($0), só para a página ter rolagem.</p>" }
+                .joined()
+            switch path {
+            case "/a":
+                return page(
+                    "Serra dos Órgãos",
+                    """
+                    <nav><p>Menu que não deve ser lembrado zzznavegacao</p></nav>
+                    <article><h1>Serra dos Órgãos</h1>
+                    <p>O parque protege um trecho de Mata Atlântica na Serra do Mar.</p>
+                    <p><a id="b" href="/b">Travessia em três dias</a> <a id="blank" href="/c" target="_blank">Outra aba</a></p>
+                    <p>A trilha entra nos campos de altitude e o mato baixo deixa ver a serra inteira.</p>
+                    <form><input id="campo" value="\(typedSecret)"><input type="password" value="\(passwordSecret)">
+                    <textarea>\(noteSecret)</textarea></form>
+                    <div contenteditable="true">\(noteSecret)-editavel</div>
+                    \(filler)</article>
+                    """)
+            case "/b":
+                return page(
+                    "Travessia em três dias",
+                    "<article><h1>Travessia em três dias</h1><p>O segundo dia cruza a Pedra do Sino.</p></article>")
+            case "/c":
+                return page("Outra página", "<article><h1>Outra página</h1><p>Aberta em outra aba.</p></article>")
+            case "/redirect":
+                return answer("302 Found", ["Location: /c"], Data())
+            case "/arquivo":
+                return answer(
+                    "200 OK",
+                    ["Content-Type: application/pdf", "Content-Disposition: attachment; filename=\"mapa.pdf\""],
+                    Data("%PDF-1.4 arquivo de teste".utf8))
+            case "/spa":
+                return page(
+                    "Aplicativo",
+                    """
+                    <p>Página que troca o próprio endereço.</p>
+                    <script>setTimeout(function(){history.pushState({}, '', '/spa/segunda'); document.title='Segunda tela'}, 300)</script>
+                    """)
+            case "/chamar":
+                return page(
+                    "Chamada",
+                    "<p>Tenta abrir a busca do Koklo.</p><iframe src=\"koklo://search?q=teste\"></iframe>")
+            default:
+                return answer("404 Not Found", ["Content-Type: text/plain"], Data("não há".utf8))
+            }
+        }
+    }
+#endif

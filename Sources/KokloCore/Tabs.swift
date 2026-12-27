@@ -7,6 +7,8 @@ public struct BrowserTab: Identifiable, Equatable, Sendable {
     public var url: URL?
     /// Stands in for the site icon.
     public var letter: String
+    /// The tab this one was opened from.
+    public var opener: UUID?
 
     public init(id: UUID = UUID(), title: String, url: URL?, letter: String = "") {
         self.id = id
@@ -37,11 +39,48 @@ public struct TabStrip: Equatable, Sendable {
         if tabs.contains(where: { $0.id == id }) { activeID = id }
     }
 
+    /// The next tab (1) or the one before (-1), going around at the ends.
+    public mutating func step(_ delta: Int) {
+        guard let index = tabs.firstIndex(where: { $0.id == activeID }) else { return }
+        activeID = tabs[((index + delta) % tabs.count + tabs.count) % tabs.count].id
+    }
+
+    /// Command-1 to Command-8 pick that tab; Command-9 picks the last one.
+    public mutating func select(number: Int) {
+        let index = number == 9 ? tabs.count - 1 : number - 1
+        if tabs.indices.contains(index) { activeID = tabs[index].id }
+    }
+
+    /// Puts a tab where another one is, for dragging tabs around.
+    public mutating func move(_ id: BrowserTab.ID, to target: BrowserTab.ID) {
+        guard id != target, let from = tabs.firstIndex(where: { $0.id == id }),
+            let to = tabs.firstIndex(where: { $0.id == target })
+        else { return }
+        tabs.insert(tabs.remove(at: from), at: to)
+    }
+
     /// Adds a tab at the end and activates it, as other browsers do on Command-T.
     public mutating func open(_ tab: BrowserTab = .blank()) {
         tabs.append(tab)
         activeID = tab.id
     }
+
+    /// A tab opened from a page goes right after it, after the others that page already opened.
+    public mutating func open(_ tab: BrowserTab, from parent: BrowserTab.ID, activate: Bool) {
+        var index = tabs.firstIndex { $0.id == parent }.map { $0 + 1 } ?? tabs.count
+        while index < tabs.count, tabs[index].opener == parent { index += 1 }
+        var tab = tab
+        tab.opener = parent
+        tabs.insert(tab, at: index)
+        if activate { activeID = tab.id }
+    }
+
+    /// Changes what a tab shows.
+    public mutating func update(_ id: BrowserTab.ID, _ change: (inout BrowserTab) -> Void) {
+        if let index = tabs.firstIndex(where: { $0.id == id }) { change(&tabs[index]) }
+    }
+
+    public subscript(_ id: BrowserTab.ID) -> BrowserTab? { tabs.first { $0.id == id } }
 
     /// Closes a tab. Closing the active one activates its right neighbour, or the left one at the end.
     /// Returns false when it was the only tab: the strip keeps a blank one and the window should close.

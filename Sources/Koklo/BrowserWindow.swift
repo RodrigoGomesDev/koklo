@@ -3,6 +3,8 @@ import SwiftUI
 
 /// One window: no system title bar, our tab strip on top, and the real window buttons centered on it.
 final class BrowserWindow: NSWindow, NSWindowDelegate {
+    let model: BrowserModel
+    var closed: ((BrowserWindow) -> Void)?
     /// Captures need the exact guide size even on a smaller screen.
     var keepsAnySize = false
 
@@ -12,23 +14,24 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     }
 
     init(model: BrowserModel) {
+        self.model = model
         super.init(
             contentRect: NSRect(origin: .zero, size: Tela.janela.inicial),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        title = "Koklo"
+        title = model.isPrivate ? "Koklo, janela privada" : "Koklo"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
         tabbingMode = .disallowed
         contentMinSize = Medida.janelaMinima
         backgroundColor = NSColor(Cor.faixa)
+        // A private window is always dark, so it never passes for a normal one.
+        if model.isPrivate { appearance = NSAppearance(named: .darkAqua) }
         let host = Host(rootView: RootView(model: model))
         host.sizingOptions = []
         contentView = host
         delegate = self
-        center()
-        setFrameAutosaveName("principal")
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
@@ -60,4 +63,6 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) { placeTrafficLights() }
     func windowDidResignKey(_ notification: Notification) { placeTrafficLights() }
     func windowDidExitFullScreen(_ notification: Notification) { placeTrafficLights() }
+
+    func windowWillClose(_ notification: Notification) { closed?(self) }
 }

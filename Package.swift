@@ -8,6 +8,6 @@ let package = Package(
         // Data and rules of the browser. No windows and nothing Apple-only, so it can move to Windows later.
         .target(name: "KokloCore"),
         .executableTarget(name: "Koklo", dependencies: ["KokloCore"]),
-        .testTarget(name: "KokloCoreTests", dependencies: ["KokloCore"]),
+        .testTarget(name: "KokloCoreTests", dependencies: ["KokloCore"], resources: [.copy("Fixtures")]),
     ]
 )

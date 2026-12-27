@@ -1,0 +1,240 @@
+[
+ {
+  "query": "travessia serra",
+  "terms": [
+   "travessia",
+   "serra"
+  ],
+  "matched": 4,
+  "results": [
+   {
+    "url": "https://parque.example.org/travessia",
+    "title": "Travessia Petrópolis–Teresópolis",
+    "snippet": "São cerca de trinta quilômetros em três dias.",
+    "score": 2.863635,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://relatos.example.com/serra",
+    "title": "Um caminho entre as nuvens na Serra dos Órgãos",
+    "snippet": "Depois dos Castelos do Açu a trilha entra nos campos de altitude.",
+    "score": 1.755568,
+    "linkingSites": 0
+   },
+   {
+    "url": "https://parque.example.org/",
+    "title": "Parque Nacional da Serra dos Órgãos",
+    "snippet": "O parque protege a Mata Atlântica na serra.",
+    "score": 1.098529,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://clima.example.org/teresopolis",
+    "title": "Previsão para Teresópolis",
+    "snippet": "Chuva no fim da tarde em Teresópolis. No inverno a serra fica seca e fria.",
+    "score": 0.492879,
+    "linkingSites": 0
+   }
+  ]
+ },
+ {
+  "query": "bolo de fubá",
+  "terms": [
+   "bolo",
+   "fuba"
+  ],
+  "matched": 1,
+  "results": [
+   {
+    "url": "https://bolos.example.net/fuba",
+    "title": "Bolo de fubá cremoso",
+    "snippet": "O bolo assa em quarenta minutos e fica cremoso no meio.",
+    "score": 5.281273,
+    "linkingSites": 0
+   }
+  ]
+ },
+ {
+  "query": "ÓRGÃOS",
+  "terms": [
+   "orgaos"
+  ],
+  "matched": 2,
+  "results": [
+   {
+    "url": "https://parque.example.org/",
+    "title": "Parque Nacional da Serra dos Órgãos",
+    "snippet": "O parque protege a Mata Atlântica na serra.",
+    "score": 2.101783,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://relatos.example.com/serra",
+    "title": "Um caminho entre as nuvens na Serra dos Órgãos",
+    "snippet": "Depois dos Castelos do Açu a trilha entra nos campos de altitude.",
+    "score": 1.348595,
+    "linkingSites": 0
+   }
+  ]
+ },
+ {
+  "query": "concursos",
+  "terms": [
+   "concursos"
+  ],
+  "matched": 1,
+  "results": [
+   {
+    "url": "https://concursos.example.org/",
+    "title": "Concursos públicos abertos",
+    "snippet": "Lista de concursos com inscrições abertas.",
+    "score": 2.755402,
+    "linkingSites": 0
+   }
+  ]
+ },
+ {
+  "query": "campos de altitude",
+  "terms": [
+   "campos",
+   "altitude"
+  ],
+  "matched": 2,
+  "results": [
+   {
+    "url": "https://relatos.example.com/serra",
+    "title": "Um caminho entre as nuvens na Serra dos Órgãos",
+    "snippet": "Depois dos Castelos do Açu a trilha entra nos campos de altitude.",
+    "score": 2.143981,
+    "linkingSites": 0
+   },
+   {
+    "url": "https://parque.example.org/travessia",
+    "title": "Travessia Petrópolis–Teresópolis",
+    "snippet": "O segundo dia cruza os campos de altitude até a Pedra do Sino.",
+    "score": 2.022274,
+    "linkingSites": 2
+   }
+  ]
+ },
+ {
+  "query": "teresópolis",
+  "terms": [
+   "teresopolis"
+  ],
+  "matched": 3,
+  "results": [
+   {
+    "url": "https://parque.example.org/travessia",
+    "title": "Travessia Petrópolis–Teresópolis",
+    "snippet": "São cerca de trinta quilômetros em três dias.",
+    "score": 1.303712,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://clima.example.org/teresopolis",
+    "title": "Previsão para Teresópolis",
+    "snippet": "Chuva no fim da tarde em Teresópolis. No inverno a serra fica seca e fria.",
+    "score": 1.244612,
+    "linkingSites": 0
+   },
+   {
+    "url": "https://parque.example.org/",
+    "title": "Parque Nacional da Serra dos Órgãos",
+    "snippet": "Trilhas curtas saem da sede de Teresópolis.",
+    "score": 0.829258,
+    "linkingSites": 2
+   }
+  ]
+ },
+ {
+  "query": "de",
+  "terms": [
+   "de"
+  ],
+  "matched": 5,
+  "results": [
+   {
+    "url": "https://parque.example.org/travessia",
+    "title": "Travessia Petrópolis–Teresópolis",
+    "snippet": "São cerca de trinta quilômetros em três dias.",
+    "score": 0.400434,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://bolos.example.net/fuba",
+    "title": "Bolo de fubá cremoso",
+    "snippet": "O bolo assa em quarenta minutos e fica cremoso no meio.",
+    "score": 0.390917,
+    "linkingSites": 0
+   },
+   {
+    "url": "https://parque.example.org/",
+    "title": "Parque Nacional da Serra dos Órgãos",
+    "snippet": "Trilhas curtas saem da sede de Teresópolis.",
+    "score": 0.284307,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://concursos.example.org/",
+    "title": "Concursos públicos abertos",
+    "snippet": "Lista de concursos com inscrições abertas.",
+    "score": 0.256721,
+    "linkingSites": 0
+   },
+   {
+    "url": "https://relatos.example.com/serra",
+    "title": "Um caminho entre as nuvens na Serra dos Órgãos",
+    "snippet": "Depois dos Castelos do Açu a trilha entra nos campos de altitude.",
+    "score": 0.251086,
+    "linkingSites": 0
+   }
+  ]
+ },
+ {
+  "query": "xyzzy",
+  "terms": [
+   "xyzzy"
+  ],
+  "matched": 0,
+  "results": []
+ },
+ {
+  "query": "serra xyzzy",
+  "terms": [
+   "serra",
+   "xyzzy"
+  ],
+  "matched": 4,
+  "results": [
+   {
+    "url": "https://parque.example.org/",
+    "title": "Parque Nacional da Serra dos Órgãos",
+    "snippet": "O parque protege a Mata Atlântica na serra.",
+    "score": 0.922019,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://parque.example.org/travessia",
+    "title": "Travessia Petrópolis–Teresópolis",
+    "snippet": "São cerca de trinta quilômetros em três dias.",
+    "score": 0.69134,
+    "linkingSites": 2
+   },
+   {
+    "url": "https://relatos.example.com/serra",
+    "title": "Um caminho entre as nuvens na Serra dos Órgãos",
+    "snippet": "Depois dos Castelos do Açu a trilha entra nos campos de altitude.",
+    "score": 0.683577,
+    "linkingSites": 0
+   },
+   {
+    "url": "https://clima.example.org/teresopolis",
+    "title": "Previsão para Teresópolis",
+    "snippet": "Chuva no fim da tarde em Teresópolis. No inverno a serra fica seca e fria.",
+    "score": 0.492879,
+    "linkingSites": 0
+   }
+  ]
+ }
+]

@@ -1,0 +1,63 @@
+{
+  "format": 2,
+  "builtAt": "2026-12-27T03:28:00.164Z",
+  "docs": 6,
+  "terms": 103,
+  "sites": 5,
+  "avgLength": {
+    "title": 4.666666666666666,
+    "headings": 1.6666666666666667,
+    "body": 20,
+    "anchor": 1.6666666666666667
+  },
+  "bm25": {
+    "k1": 1.2,
+    "b": {
+      "title": 0.75,
+      "headings": 0.75,
+      "body": 0.75,
+      "anchor": 0
+    },
+    "boosts": {
+      "title": 3,
+      "headings": 2,
+      "body": 1,
+      "anchor": 2
+    }
+  },
+  "ranking": {
+    "links": 0.1,
+    "rerank": 200
+  },
+  "links": {
+    "edges": 6,
+    "crossSite": 4,
+    "pagesLinked": 2
+  },
+  "files": {
+    "lex.bin": {
+      "bytes": 20,
+      "crc32": 3057226685
+    },
+    "terms.bin": {
+      "bytes": 1010,
+      "crc32": 965023111
+    },
+    "post.bin": {
+      "bytes": 953,
+      "crc32": 3694636172
+    },
+    "docs.bin": {
+      "bytes": 152,
+      "crc32": 3009429557
+    },
+    "rank.bin": {
+      "bytes": 14,
+      "crc32": 181141775
+    },
+    "snip.bin": {
+      "bytes": 862,
+      "crc32": 1333005487
+    }
+  }
+}

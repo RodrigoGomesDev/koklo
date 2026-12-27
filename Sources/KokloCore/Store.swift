@@ -1,0 +1,212 @@
+import Foundation
+
+/// Everything the browser keeps, in one SQLite file on this Mac.
+public final class Store {
+    public let db: Database
+
+    public init(path: String) throws {
+        db = try Database(path: path)
+        try migrate()
+    }
+
+    private func migrate() throws {
+        let version = try db.query("PRAGMA user_version") { $0.int(0) }.first ?? 0
+        guard version < 1 else { return }
+        try db.transaction {
+            try db.execute(
+                """
+                CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+                CREATE TABLE tabs(
+                    win INTEGER NOT NULL, position INTEGER NOT NULL, url TEXT, title TEXT NOT NULL,
+                    letter TEXT NOT NULL, state BLOB, active INTEGER NOT NULL);
+                CREATE TABLE visits(
+                    id INTEGER PRIMARY KEY, tab TEXT NOT NULL, url TEXT NOT NULL, title TEXT NOT NULL,
+                    engine TEXT, query TEXT, parent INTEGER, at REAL NOT NULL, seconds REAL NOT NULL DEFAULT 0);
+                CREATE INDEX visits_at ON visits(at);
+                CREATE TABLE pages(
+                    id INTEGER PRIMARY KEY, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, site TEXT NOT NULL,
+                    first_read REAL NOT NULL, last_read REAL NOT NULL, seconds REAL NOT NULL DEFAULT 0,
+                    scroll REAL NOT NULL DEFAULT 0, search TEXT);
+                CREATE TABLE reads(page INTEGER NOT NULL, at REAL NOT NULL);
+                CREATE INDEX reads_page ON reads(page);
+                CREATE VIRTUAL TABLE paragraphs USING fts5(text, tokenize = 'unicode61 remove_diacritics 2');
+                INSERT INTO paragraphs(paragraphs, rank) VALUES('secure-delete', 1);
+                CREATE TABLE excluded(site TEXT PRIMARY KEY);
+                CREATE TABLE favorites(url TEXT PRIMARY KEY, title TEXT NOT NULL, at REAL NOT NULL);
+                CREATE TABLE downloads(
+                    id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, url TEXT NOT NULL,
+                    bytes INTEGER NOT NULL DEFAULT 0, at REAL NOT NULL, done INTEGER NOT NULL DEFAULT 0);
+                PRAGMA user_version = 1;
+                """)
+        }
+    }
+
+    // MARK: - Settings
+
+    public func setting(_ key: String) -> String? {
+        (try? db.query("SELECT value FROM settings WHERE key = ?", [.text(key)]) { $0.string(0) })?.first
+    }
+
+    public func set(_ key: String, _ value: String) throws {
+        try db.run(
+            "INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [.text(key), .text(value)])
+    }
+
+    /// The web engine that answers a search. Google unless another one is chosen.
+    public var externalEngine: SearchEngine {
+        get { setting("engine").flatMap(SearchEngine.init(rawValue:)) ?? .google }
+        set { try? set("engine", newValue.rawValue) }
+    }
+
+    /// Whether Return searches with the searchbr on this Mac instead of the web engine.
+    public var searchesLocallyFirst: Bool {
+        get { setting("local-first") == "yes" }
+        set { try? set("local-first", newValue ? "yes" : "no") }
+    }
+
+    /// Whether what is read gets remembered. On unless turned off.
+    public var remembers: Bool {
+        get { setting("remember") != "no" }
+        set { try? set("remember", newValue ? "yes" : "no") }
+    }
+
+    // MARK: - Open tabs
+
+    public struct SavedTab: Equatable, Sendable {
+        public var url: URL?
+        public var title: String
+        public var letter: String
+        /// The web view's own record of back and forward.
+        public var state: Data?
+        public var active: Bool
+
+        public init(url: URL?, title: String, letter: String, state: Data?, active: Bool) {
+            self.url = url
+            self.title = title
+            self.letter = letter
+            self.state = state
+            self.active = active
+        }
+    }
+
+    public func saveSession(_ windows: [[SavedTab]]) throws {
+        try db.transaction {
+            try db.run("DELETE FROM tabs")
+            for (window, tabs) in windows.enumerated() {
+                for (position, tab) in tabs.enumerated() {
+                    try db.run(
+                        "INSERT INTO tabs(win, position, url, title, letter, state, active) VALUES(?, ?, ?, ?, ?, ?, ?)",
+                        [
+                            .int(Int64(window)), .int(Int64(position)), .optional(tab.url?.absoluteString),
+                            .text(tab.title), .text(tab.letter), .optional(tab.state), .int(tab.active ? 1 : 0),
+                        ])
+                }
+            }
+        }
+    }
+
+    public func loadSession() -> [[SavedTab]] {
+        let rows =
+            (try? db.query("SELECT win, url, title, letter, state, active FROM tabs ORDER BY win, position") { row in
+                (
+                    window: row.int(0),
+                    tab: SavedTab(
+                        url: row.optionalString(1).flatMap(URL.init(string:)), title: row.string(2),
+                        letter: row.string(3), state: row.data(4), active: row.int(5) != 0))
+            }) ?? []
+        return Dictionary(grouping: rows, by: \.window).sorted { $0.key < $1.key }.map { $0.value.map(\.tab) }
+    }
+
+    // MARK: - Favorites
+
+    public struct Favorite: Identifiable, Equatable, Sendable {
+        public var url: URL
+        public var title: String
+        public var id: URL { url }
+    }
+
+    public func isFavorite(_ url: URL) -> Bool {
+        !((try? db.query("SELECT 1 FROM favorites WHERE url = ?", [.text(url.absoluteString)]) { _ in true }) ?? [])
+            .isEmpty
+    }
+
+    /// Returns true when the page ends up marked.
+    @discardableResult
+    public func toggleFavorite(_ url: URL, title: String, now: Date = Date()) throws -> Bool {
+        if isFavorite(url) {
+            try db.run("DELETE FROM favorites WHERE url = ?", [.text(url.absoluteString)])
+            return false
+        }
+        try db.run(
+            "INSERT INTO favorites(url, title, at) VALUES(?, ?, ?)",
+            [.text(url.absoluteString), .text(title), .date(now)])
+        return true
+    }
+
+    public func favorites() -> [Favorite] {
+        let rows =
+            (try? db.query("SELECT url, title FROM favorites ORDER BY at DESC") { row in
+                (row.string(0), row.string(1))
+            }) ?? []
+        return rows.compactMap { url, title in URL(string: url).map { Favorite(url: $0, title: title) } }
+    }
+
+    // MARK: - Downloads
+
+    public struct Download: Identifiable, Equatable, Sendable {
+        public var id: Int64
+        public var name: String
+        public var path: String
+        public var bytes: Int64
+        public var at: Date
+        public var done: Bool
+    }
+
+    public func addDownload(name: String, path: String, url: URL, now: Date = Date()) throws -> Int64 {
+        try db.run(
+            "INSERT INTO downloads(name, path, url, at) VALUES(?, ?, ?, ?)",
+            [.text(name), .text(path), .text(url.absoluteString), .date(now)])
+        return db.lastInsertID
+    }
+
+    public func finishDownload(_ id: Int64, bytes: Int64) throws {
+        try db.run("UPDATE downloads SET bytes = ?, done = 1 WHERE id = ?", [.int(bytes), .int(id)])
+    }
+
+    public func removeDownload(_ id: Int64) throws {
+        try db.run("DELETE FROM downloads WHERE id = ?", [.int(id)])
+    }
+
+    public func downloads(limit: Int = 50) -> [Download] {
+        (try? db.query(
+            "SELECT id, name, path, bytes, at, done FROM downloads ORDER BY at DESC, id DESC LIMIT ?",
+            [.int(Int64(limit))]
+        ) { row in
+            Download(
+                id: row.int(0), name: row.string(1), path: row.string(2), bytes: row.int(3), at: row.date(4),
+                done: row.int(5) != 0)
+        }) ?? []
+    }
+
+    // MARK: - Sites left out of the memory
+
+    public func excludedSites() -> [String] {
+        (try? db.query("SELECT site FROM excluded ORDER BY site") { $0.string(0) }) ?? []
+    }
+
+    public func isExcluded(_ url: URL) -> Bool {
+        let site = Site.name(url)
+        return excludedSites().contains { site == $0 || site.hasSuffix("." + $0) }
+    }
+
+    /// Stops remembering a site and forgets what was already kept from it.
+    public func exclude(_ site: String) throws {
+        try db.run("INSERT OR IGNORE INTO excluded(site) VALUES(?)", [.text(site)])
+        try forget(site: site)
+    }
+
+    public func include(_ site: String) throws {
+        try db.run("DELETE FROM excluded WHERE site = ?", [.text(site)])
+    }
+}

@@ -2,8 +2,7 @@ import KokloCore
 import SwiftUI
 
 struct NewTabView: View {
-    @Bindable var model: BrowserModel
-    @FocusState private var typing: Bool
+    let model: BrowserModel
 
     var body: some View {
         GeometryReader { area in
@@ -13,10 +12,14 @@ struct NewTabView: View {
                         .frame(height: Tela.novaAbaTela.logoAltura)
                         .padding(.leading, Tela.novaAbaTela.logoRecuo)
                     search.padding(.top, Tela.novaAbaTela.buscaTopo)
-                    sites.padding(.top, Tela.novaAbaTela.sitesTopo)
-                    yesterday
-                        .padding(.top, Tela.novaAbaTela.continuarTopo)
-                        .padding(.horizontal, Tela.novaAbaTela.continuarLado)
+                    if !model.field.sections.isEmpty {
+                        CommandRows(model: model, state: model.field, inBar: false)
+                            .padding(.top, Tela.comando.base)
+                    } else if model.isPrivate {
+                        privateNote.padding(.top, Tela.novaAbaTela.sitesTopo)
+                    } else {
+                        kept
+                    }
                 }
                 .frame(width: max(0, min(Tela.novaAbaTela.largura, area.size.width - 2 * Tela.novaAbaTela.margem)))
                 .padding(.top, Tela.novaAbaTela.topo)
@@ -25,8 +28,6 @@ struct NewTabView: View {
             }
         }
         .background(Cor.superficie)
-        .onAppear { typing = true }
-        .onChange(of: model.strip.activeID) { typing = true }
     }
 
     private var search: some View {
@@ -36,18 +37,22 @@ struct NewTabView: View {
                 .accessibilityHidden(true)
             // The Mac paints its own gray placeholder whatever color it is given, so this one is drawn here.
             ZStack(alignment: .leading) {
-                if model.draft.isEmpty {
+                if model.field.text.isEmpty {
                     Text("Buscar, abrir ou lembrar")
+                        .font(Tipo.buscaNovaAba.font)
                         .foregroundStyle(Cor.apoio)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                TextField("", text: $model.draft)
-                    .textFieldStyle(.plain)
-                    .focused($typing)
-                    .accessibilityLabel("Endereço, busca, memória ou comando")
+                CommandField(
+                    text: model.field.text, size: Tipo.buscaNovaAba.size,
+                    label: "Endereço, busca, memória ou comando", focus: model.strip.activeID.hashValue,
+                    change: { model.type($0, inBar: false) },
+                    move: { model.moveSelection($0, inBar: false) },
+                    submit: { model.choose(inBar: false, newTab: $0) },
+                    cancel: { model.field = CommandState() },
+                    shortcut: { model.searchNow(external: $0 == 2, inBar: false) })
             }
-            .font(Tipo.buscaNovaAba.font)
         }
         .padding(.horizontal, Tela.novaAbaTela.buscaRecuo)
         .frame(height: Medida.buscaNovaAba.altura)
@@ -60,63 +65,87 @@ struct NewTabView: View {
         }
     }
 
-    private var sites: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Sample.sites, id: \.name) { site in
-                SiteButton(letter: site.letter, name: site.name)
-                    .frame(maxWidth: .infinity)
-            }
+    private var privateNote: some View {
+        VStack(spacing: Tela.painel.vazioTituloBase) {
+            Text("Janela privada")
+                .font(Fonts.font(Tela.painel.vazioTitulo, Tela.painel.vazioTituloPeso))
+            Text("O que você abrir aqui não vai para a memória nem para o caminho.")
+                .font(Fonts.font(Tela.painel.vazioTexto, 400))
+                .foregroundStyle(Cor.apoio)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Seus sites")
     }
 
-    private var yesterday: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Continuar de ontem")
-                .font(Fonts.font(Tela.novaAbaTela.continuarTitulo, Tipo.itemAtual.weight))
-                .foregroundStyle(Cor.apoio)
-                .padding(.bottom, Tela.novaAbaTela.continuarTituloBase)
-                .accessibilityAddTraits(.isHeader)
-            ForEach(Sample.yesterday, id: \.title) { trail in
-                ContinueRow(title: trail.title, pages: trail.pages)
+    @ViewBuilder private var kept: some View {
+        let _ = model.app.changes
+        let store = model.app.store
+        let sites = store.topSites()
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today) ?? today
+        let trails = PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: today)).prefix(3)
+
+        if !sites.isEmpty {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(sites, id: \.url) { site in
+                    SiteButton(icons: model.app.icons, url: site.url, name: site.name) { model.go(site.url) }
+                        .frame(maxWidth: .infinity)
+                }
             }
+            .padding(.top, Tela.novaAbaTela.sitesTopo)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Seus sites")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        if !trails.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Continuar de ontem")
+                    .font(Fonts.font(Tela.novaAbaTela.continuarTitulo, Tipo.itemAtual.weight))
+                    .foregroundStyle(Cor.apoio)
+                    .padding(.bottom, Tela.novaAbaTela.continuarTituloBase)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(trails)) { trail in
+                    ContinueRow(title: trail.title, pages: trail.pages) { model.go(trail.url) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Tela.novaAbaTela.continuarTopo)
+            .padding(.horizontal, Tela.novaAbaTela.continuarLado)
+        }
     }
 }
 
 private struct SiteButton: View {
-    let letter: String
+    let icons: SiteIcons
+    let url: URL
     let name: String
+    let action: () -> Void
     @Local private var hover = false
 
     var body: some View {
-        Button {
-        } label: {
+        Button(action: action) {
             VStack(spacing: Tela.novaAbaTela.siteVao) {
-                LetterCircle(
-                    letter: letter, side: Medida.circuloSite, size: Tela.novaAbaTela.siteLetra,
-                    weight: Tela.novaAbaTela.siteLetraPeso, fill: hover ? Cor.apertado : Cor.selecao)
+                SiteCircle(
+                    icons: icons, url: url, letter: Site.letter(url), side: Medida.circuloSite,
+                    size: Tela.novaAbaTela.siteLetra, weight: Tela.novaAbaTela.siteLetraPeso,
+                    fill: hover ? Cor.apertado : Cor.selecao)
                 Text(name).font(Fonts.font(Tela.novaAbaTela.siteNome, Tipo.detalhe.weight)).lineLimit(1)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .hovering { hover = $0 }
+        .help(url.absoluteString)
     }
 }
 
 private struct ContinueRow: View {
     let title: String
     let pages: Int
+    let action: () -> Void
     @Local private var hover = false
 
     var body: some View {
-        Button {
-        } label: {
+        Button(action: action) {
             HStack {
-                Text(title).font(Fonts.font(Tela.novaAbaTela.continuarTexto, Tipo.detalhe.weight))
+                Text(title).font(Fonts.font(Tela.novaAbaTela.continuarTexto, Tipo.detalhe.weight)).lineLimit(1)
                 Spacer()
                 Text(PathText.pages(pages))
                     .font(Fonts.font(Tela.novaAbaTela.continuarPaginas, Tipo.detalhe.weight))
