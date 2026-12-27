@@ -12,7 +12,7 @@ struct NewTabPage: View {
         let photo = Wallpaper.image(chosen.photo, in: model.app.folders.data)
 
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Fundo")
+            SectionTitle("Fundo", first: true)
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(Look.NewTab.Ground.allCases, id: \.self) { ground in
                     PickTile(title: Self.name(ground), chosen: ground == chosen.ground) {

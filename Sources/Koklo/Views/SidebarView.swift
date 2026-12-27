@@ -13,12 +13,13 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             SidebarHeader(model: model)
             if look.address { AddressPill(model: model).padding(.horizontal, Tela.lado.recuo) }
-            if !model.isPrivate { Tiles(model: model).padding(.top, look.address ? Tela.lado.recuo : 0) }
+            if !model.isPrivate { Tiles(model: model).padding(.top, look.address ? Tela.lado.vao : 0) }
+            Hairline().padding(.horizontal, Tela.lado.recuo).padding(.top, Tela.lado.respiro)
             SpaceLists(model: model)
                 .offset(x: shift)
                 .opacity(1 - Double(abs(shift) / Tela.lado.deslize) * 0.7)
                 .clipped()
-                .padding(.top, 6)
+            Hairline().padding(.horizontal, Tela.lado.recuo)
             LiveStack(model: model)
             SidebarFooter(model: model)
         }
@@ -116,7 +117,7 @@ private struct SidebarHeader: View {
 
     var body: some View {
         let page = model.activePage
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             Spacer().frame(width: Tela.lado.semaforo)
             button("sidebar.left", "Ocultar a barra lateral") { model.toggleSidebar() }
             Spacer(minLength: 0)
@@ -128,7 +129,7 @@ private struct SidebarHeader: View {
                 button("arrow.clockwise", "Recarregar") { model.reload() }.disabled(page == nil)
             }
         }
-        .padding(.trailing, 6)
+        .padding(.trailing, Tela.lado.vao)
         .frame(height: Medida.faixaAbas)
     }
 
@@ -153,7 +154,8 @@ private struct AddressPill: View {
                     if let url {
                         label(url)
                     } else {
-                        Image(systemName: "magnifyingglass").font(.system(size: 12)).accessibilityHidden(true)
+                        Image(systemName: "magnifyingglass").font(.system(size: 12)).frame(width: Tela.lado.icone)
+                            .accessibilityHidden(true)
                         Text("Buscar ou abrir").font(Tipo.abaParada.font).foregroundStyle(Cor.apoio)
                     }
                     Spacer(minLength: 0)
@@ -172,7 +174,7 @@ private struct AddressPill: View {
                 ) { model.toggleFavorite() }
             }
         }
-        .padding(.leading, 12)
+        .padding(.leading, Tela.lado.dentro)
         .padding(.trailing, 5)
         .frame(height: Tela.lado.campo)
         .background(hover ? Cor.aoPassar : Cor.superficie)
@@ -193,12 +195,14 @@ private struct AddressPill: View {
 
     @ViewBuilder private func label(_ url: URL) -> some View {
         if let search = SearchEngine.search(in: url), search.engine == .searchbr {
-            Image(systemName: "magnifyingglass").font(.system(size: 12)).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").font(.system(size: 12)).frame(width: Tela.lado.icone)
+                .accessibilityHidden(true)
             Text(search.query).font(Tipo.abaAtiva.font).lineLimit(1)
         } else {
             let address = Address(url)
             if address.isSecure {
-                Image(systemName: "lock").font(.system(size: 11)).accessibilityLabel("Site seguro")
+                Image(systemName: "lock").font(.system(size: 11)).frame(width: Tela.lado.icone)
+                    .accessibilityLabel("Site seguro")
             }
             Text(address.host).font(Tipo.abaAtiva.font).lineLimit(1).truncationMode(.middle)
         }
@@ -227,9 +231,11 @@ private struct Tiles: View {
             } else {
                 // With few, they stretch; the most in a line is chosen in the settings.
                 let most = Paint.shared.look.tilesPerRow
+                let room = Paint.shared.sidebar - 2 * Tela.lado.recuo + Tela.lado.azulejoVao
+                let fit = max(1, Int(room / (Tela.lado.azulejoIcone + Tela.lado.azulejoVao)))
                 let columns = Array(
                     repeating: GridItem(.flexible(), spacing: Tela.lado.azulejoVao),
-                    count: min(most, max(min(3, most), tiles.count)))
+                    count: min(most, fit, max(min(3, most), tiles.count)))
                 LazyVGrid(columns: columns, spacing: Tela.lado.azulejoVao) {
                     ForEach(tiles) { pin in
                         Tile(model: model, pin: pin)
@@ -326,7 +332,8 @@ private struct SpaceLists: View {
                                 FolderRow(model: model, folder: pin)
                                 if pin.open {
                                     ForEach(pins.filter { $0.folder == pin.id }) { inner in
-                                        PinRow(model: model, pin: inner, indent: 16)
+                                        // Under the name of the folder.
+                                        PinRow(model: model, pin: inner, indent: Tela.lado.icone + Tela.lado.dentro)
                                             .transition(.move(edge: .top).combined(with: .opacity))
                                     }
                                 }
@@ -356,6 +363,7 @@ private struct SpaceLists: View {
                         }
                 }
                 .padding(.horizontal, Tela.lado.recuo)
+                .padding(.top, Tela.lado.listaTopo)
             }
             .onChange(of: model.strip.activeID) { proxy.scrollTo(model.strip.activeID) }
         }
@@ -390,14 +398,13 @@ private struct SpaceLists: View {
     /// Between what is kept and what is from today.
     private func separator(_ today: [BrowserTab]) -> some View {
         HStack(spacing: 8) {
-            Rectangle().fill(Cor.divisoria).frame(height: 1)
+            Hairline()
             if !today.isEmpty {
                 QuietButton(title: "Limpar", size: 12.5) { model.clearToday() }
                     .help("Guardar em Arquivadas todas as abas de hoje")
             }
         }
-        .padding(.horizontal, 4)
-        .frame(height: 24)
+        .frame(height: 20)
         .contentShape(Rectangle())
         .takes { dragged in
             switch dragged {
@@ -449,7 +456,7 @@ private struct SpaceHeader: View {
                 .accessibilityLabel("Opções do espaço")
             }
             .foregroundStyle(Cor.apoio)
-            .padding(.leading, 10)
+            .padding(.leading, Tela.lado.dentro)
             .padding(.trailing, 6)
             .frame(height: 30)
             .contentShape(Rectangle())
@@ -698,13 +705,14 @@ private struct IslandGroup: View {
             Button {
                 open.toggle()
             } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").font(.system(size: 10)).accessibilityHidden(true)
+                HStack(spacing: Tela.lado.dentro) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 10)).frame(width: Tela.lado.icone)
+                        .accessibilityHidden(true)
                     Text(Islands.name(island.query)).font(Fonts.font(11.5, 650)).lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(Cor.apoio)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, Tela.lado.dentro)
                 .frame(height: 22)
                 .contentShape(Rectangle())
             }
@@ -775,7 +783,7 @@ private struct SideRow<Icon: View>: View {
     @Local private var hover = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Tela.lado.dentro) {
             icon().frame(width: Tela.lado.icone, height: Tela.lado.icone).opacity(faded ? 0.5 : 1)
             if let renaming, let model {
                 RenameField(model: model, what: renaming, initial: title)
@@ -799,7 +807,7 @@ private struct SideRow<Icon: View>: View {
             }
         }
         .foregroundStyle(active ? Cor.texto : dim ? Cor.apoio : Cor.texto.opacity(0.85))
-        .padding(.leading, 10 + indent)
+        .padding(.leading, Tela.lado.dentro + indent)
         .padding(.trailing, 6)
         .frame(height: Paint.shared.row)
         .background {

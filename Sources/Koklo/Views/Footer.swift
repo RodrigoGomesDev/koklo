@@ -8,7 +8,7 @@ struct SidebarFooter: View {
 
     var body: some View {
         let pinned = Paint.shared.look.footer.compactMap(Panel.init(rawValue:))
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             if !pinned.isEmpty {
                 HStack(spacing: 2) {
                     ForEach(pinned, id: \.self) { panel in
@@ -38,8 +38,7 @@ struct SidebarFooter: View {
             }
             .padding(.horizontal, Tela.lado.recuo)
         }
-        .padding(.top, 8)
-        .padding(.bottom, Tela.lado.recuo)
+        .padding(.vertical, Tela.lado.rodapeFolga)
     }
 
     @ViewBuilder private var spaces: some View {

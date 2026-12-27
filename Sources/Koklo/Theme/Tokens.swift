@@ -131,7 +131,8 @@ nonisolated enum Tela {
         static let linha: CGFloat = 44
         static let secao: CGFloat = 14.5
         static let secaoBase: CGFloat = 8
-        static let secaoTopo: CGFloat = 22
+        static let secaoLinha: CGFloat = 16
+        static let secaoTopo: CGFloat = 24
         static let texto: CGFloat = 15
     }
     enum baixados {
@@ -178,10 +179,11 @@ nonisolated enum Tela {
         static let arrasto: CGFloat = 60
         static let azulejo: CGFloat = 46
         static let azulejoIcone: CGFloat = 30
-        static let azulejoVao: CGFloat = 6
+        static let azulejoVao: CGFloat = 8
         static let botao: CGFloat = 30
         static let campo: CGFloat = 36
         static let canto: CGFloat = 12
+        static let dentro: CGFloat = 8
         static let deslize: CGFloat = 70
         static let espaco: CGFloat = 28
         static let icone: CGFloat = 18
@@ -189,13 +191,17 @@ nonisolated enum Tela {
         static let letra: CGFloat = 10.5
         static let linha: CGFloat = 34
         static let linhaCanto: CGFloat = 10
+        static let listaTopo: CGFloat = 4
         static let margem: CGFloat = 8
         static let painelSolto: CGFloat = 1000
         static let ponto: CGFloat = 13
-        static let recuo: CGFloat = 10
+        static let recuo: CGFloat = 12
+        static let respiro: CGFloat = 12
         static let rodape: CGFloat = 32
+        static let rodapeFolga: CGFloat = 8
         static let secao: CGFloat = 13
         static let semaforo: CGFloat = 72
+        static let vao: CGFloat = 8
     }
     enum lateral {
         static let ponto: CGFloat = 16.5
@@ -379,6 +385,6 @@ nonisolated enum Tela {
         static let selo: CGFloat = 16
         static let seloTexto: CGFloat = 10
         static let titulo: CGFloat = 13
-        static let vao: CGFloat = 6
+        static let vao: CGFloat = 8
     }
 }

@@ -81,6 +81,15 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 - Cartão do que está acontecendo: 260 ms, sobe de baixo. Enquanto toca, as ondas do ícone andam.
 - "Por que aqui?": 220 ms, o cartão abre no lugar.
 
+## Espaçamento e divisórias
+
+- Uma margem só na barra lateral: 12 de cada lado. Endereço, azulejos, linhas, cartões, divisórias e rodapé começam e terminam nela, em linha com os botões da janela.
+- Duas colunas: o ícone a 8 da margem, numa caixa de 18, e o texto 8 depois. O que está numa pasta entra até o nome dela.
+- Divisória: 1 px na cor Divisória, da largura do que vem antes e depois. Na barra: abaixo dos azulejos, entre os fixados e as abas de hoje (com o "Limpar") e acima do que fica no pé.
+- Respiro: 12 entre azulejos ou cartões e a linha; 4 depois dela quando vem texto, que já tem o próprio ar. Dentro de um bloco, 8 (endereço, azulejos, cartões) ou 2 (linhas).
+- Os cartões da janela (página, nova aba, painel, ajustes) têm o mesmo traço de 1 px.
+- Painel: divisória abaixo do título. Ajustes: abaixo do título da página e acima de cada seção; o texto de tudo começa na mesma vertical.
+
 ## Ícones
 
 SF Symbols, peso regular, 20 px na barra lateral e 17 px na barra de endereço.

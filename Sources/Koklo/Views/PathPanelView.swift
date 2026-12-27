@@ -29,7 +29,11 @@ struct PanelFrame<Content: View>: View {
                 .font(Fonts.font(Tela.painel.subtitulo, Tipo.detalhe.weight))
                 .foregroundStyle(Cor.apoio)
                 .padding(.horizontal, Tela.painel.subtituloLado)
-                .padding(.bottom, Tela.painel.subtituloBase)
+                .padding(.bottom, Tela.painel.subtituloBase - 4)
+
+            Hairline()
+                .padding(.horizontal, Tela.painel.listaLado)
+                .padding(.bottom, 8)
 
             content()
         }

@@ -83,6 +83,13 @@ private struct RoundStyle: ButtonStyle {
     }
 }
 
+/// The line between two blocks, as wide as what is above and below it.
+struct Hairline: View {
+    var body: some View {
+        Rectangle().fill(Cor.divisoria).frame(height: 1).accessibilityHidden(true)
+    }
+}
+
 /// A 3 px ring with a 2 px gap around the focused piece.
 struct FocusRing<S: InsettableShape>: View {
     let shape: S

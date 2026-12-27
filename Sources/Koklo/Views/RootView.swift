@@ -134,7 +134,7 @@ private struct SurfaceView: View {
             ZStack {
                 if let page = model.central {
                     CentralView(model: model, page: page)
-                        .clipShape(RoundedRectangle(cornerRadius: corner))
+                        .framed(corner)
                         .transition(.opacity)
                 }
             }
@@ -158,11 +158,11 @@ private struct SurfaceView: View {
         if let tab = model.strip[id] {
             if tab.isNew {
                 NewTabView(model: model, chosen: Paint.shared.look.newTab, theme: Paint.shared.theme)
-                    .clipShape(RoundedRectangle(cornerRadius: corner))
+                    .framed(corner)
             } else if let page = model.loadedPage(id) {
                 if let failure = page.failure {
                     OfflineView(model: model, failure: failure)
-                        .clipShape(RoundedRectangle(cornerRadius: corner))
+                        .framed(corner)
                 } else {
                     PageView(
                         page: page, arrivals: model.arrivals[id, default: 0], marked: split && active,
@@ -197,7 +197,18 @@ private struct SurfaceView: View {
                     color: .black.opacity(Tela.painel.sombraOpacidade), radius: Tela.painel.sombraRaio,
                     x: right ? -Tela.painel.sombraX : Tela.painel.sombraX)
         } else {
-            view.clipShape(RoundedRectangle(cornerRadius: corner))
+            view.framed(corner)
         }
+    }
+}
+
+extension View {
+    /// A card of the window: its corners and the line around it.
+    fileprivate func framed(_ corner: CGFloat) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: corner))
+            .overlay {
+                RoundedRectangle(cornerRadius: corner).strokeBorder(Cor.divisoria, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
     }
 }

@@ -11,7 +11,7 @@ struct ShapesPage: View {
         let look = Paint.shared.look
 
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Barra lateral")
+            SectionTitle("Barra lateral", first: true)
             Segments(options: [(Look.Side.left, "Na esquerda"), (.right, "Na direita")], chosen: look.side) { side in
                 model.app.restyle { $0.side = side }
             }

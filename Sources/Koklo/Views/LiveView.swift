@@ -45,7 +45,7 @@ struct LiveStack: View {
             }
         }
         .padding(.horizontal, Tela.lado.recuo)
-        .padding(.top, cards.isEmpty && running.isEmpty && finished.isEmpty ? 0 : Tela.vivo.vao)
+        .padding(.top, cards.isEmpty && running.isEmpty && finished.isEmpty ? 0 : Tela.lado.respiro)
         .animation(still ? nil : .snappy(duration: 0.26), value: running.map(\.id) + finished.map(\.id))
     }
 
@@ -81,8 +81,8 @@ private struct Card<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HStack(spacing: 8) { content }
-            .padding(.leading, 10)
+        HStack(spacing: Tela.lado.dentro) { content }
+            .padding(.leading, Tela.lado.dentro)
             .padding(.trailing, 6)
             .padding(.vertical, Tela.vivo.recuo)
             .background(Cor.superficie, in: RoundedRectangle(cornerRadius: Paint.shared.corner))

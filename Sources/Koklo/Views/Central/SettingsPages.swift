@@ -42,7 +42,7 @@ struct SearchPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Buscador")
+            SectionTitle("Buscador", first: true)
             ForEach(SearchEngine.external, id: \.self) { engine in
                 ChoiceRow(title: engine.name, chosen: model.app.engine == engine) { model.app.use(engine) }
             }
@@ -115,7 +115,6 @@ struct MemoryPage: View {
                         }
                     }
                     .frame(height: Tela.ajustes.linha)
-                    .padding(.horizontal, Medida.linha.recuo)
                 }
             }
         }
@@ -130,6 +129,7 @@ struct MemoryPage: View {
         }) {
             Text(title).font(Fonts.font(Tela.ajustes.texto, 400)).lineLimit(1)
         }
+        .flush()
         .accessibilityLabel("Apagar: \(title)")
     }
 }
@@ -144,8 +144,9 @@ struct ShortcutsPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Self.groups(), id: \.title) { group in
-                SectionTitle(group.title)
+            let groups = Self.groups()
+            ForEach(groups, id: \.title) { group in
+                SectionTitle(group.title, first: group.title == groups.first?.title)
                 ForEach(group.lines) { line in
                     HStack {
                         Text(line.title).font(Fonts.font(Tela.ajustes.texto, 400))
@@ -161,7 +162,6 @@ struct ShortcutsPage: View {
                 }
             }
         }
-        .frame(maxWidth: 460, alignment: .leading)
     }
 
     private static func groups() -> [(title: String, lines: [Line])] {
@@ -202,7 +202,7 @@ struct ShortcutsPage: View {
 struct GeneralPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SectionTitle("Navegador padrão")
+            SectionTitle("Navegador padrão", first: true)
             CapsuleButton(title: "Usar como navegador padrão", height: 36) { DefaultBrowser.ask() }
         }
     }

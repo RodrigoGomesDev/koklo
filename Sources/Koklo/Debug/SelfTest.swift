@@ -549,14 +549,14 @@
             model.keep(second, in: nil)
             check("fixar no topo vale para todo espaço", model.tiles.map(\.url?.path) == ["/b"])
             // Rows of the sidebar, counted from the top of the window with one tile and one pin in it.
-            let lists = Medida.faixaAbas + Tela.lado.campo + Tela.lado.recuo + Tela.lado.azulejo + 6
+            let lists = Medida.faixaAbas + Tela.lado.campo + Tela.lado.vao + Tela.lado.azulejo + Tela.lado.respiro + 1 + Tela.lado.listaTopo
             let pinRow = lists + 32 + Tela.lado.linha / 2
             await Snapshot.pause(800)
             let dropped = await drop(.tab(third), on: window, fromTop: pinRow)
             check("uma aba solta sobre uma fixada é fixada antes dela", dropped && model.pins.map(\.url?.path) == ["/c", "/a"])
             if let pin = model.pins.first {
                 // With two pins, "Nova aba" sits one row and the line below the first.
-                let newTabRow = pinRow + 2 * (Tela.lado.linha + 2) + 26
+                let newTabRow = pinRow + 2 * (Tela.lado.linha + 2) + 22
                 let back = await drop(.pin(pin.id), on: window, fromTop: newTabRow)
                 check(
                     "e solta sobre as de hoje ela volta",

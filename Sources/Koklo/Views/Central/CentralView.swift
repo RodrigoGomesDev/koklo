@@ -12,14 +12,14 @@ struct CentralView: View {
             let narrow = area.size.width < 640
             HStack(spacing: 0) {
                 pages(narrow: narrow)
-                Rectangle().fill(Cor.divisoria.opacity(0.7)).frame(width: 1)
+                Rectangle().fill(Cor.divisoria).frame(width: 1)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(page.label)
                             .font(Tipo.tituloPainel.font)
                             .tracking(Tela.painel.tituloEspacamento)
-                            .padding(.bottom, 18)
                             .accessibilityAddTraits(.isHeader)
+                        Hairline().padding(.vertical, Tela.ajustes.secaoLinha)
                         content
                     }
                     .frame(maxWidth: 720, alignment: .leading)

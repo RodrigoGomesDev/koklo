@@ -48,7 +48,7 @@ struct PageView: NSViewRepresentable {
         private func paint() {
             effectiveAppearance.performAsCurrentDrawingAppearance {
                 layer?.backgroundColor = NSColor(Cor.pagina).cgColor
-                layer?.borderColor = NSColor(marked ? Cor.apoio : Cor.divisoria.opacity(0.7)).cgColor
+                layer?.borderColor = NSColor(marked ? Cor.apoio : Cor.divisoria).cgColor
             }
             layer?.borderWidth = marked ? 2 : 1
         }

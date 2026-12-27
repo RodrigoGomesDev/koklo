@@ -3,16 +3,25 @@ import SwiftUI
 /// The pieces the settings pages are made of.
 struct SectionTitle: View {
     let title: String
+    /// The first one of a page already has the line of the page's title above it.
+    let first: Bool
 
-    init(_ title: String) { self.title = title }
+    init(_ title: String, first: Bool = false) {
+        self.title = title
+        self.first = first
+    }
 
     var body: some View {
-        Text(title)
-            .font(Fonts.font(Tela.ajustes.secao, 600))
-            .foregroundStyle(Cor.apoio)
-            .padding(.top, Tela.ajustes.secaoTopo)
-            .padding(.bottom, Tela.ajustes.secaoBase)
-            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) {
+            if !first {
+                Hairline().padding(.top, Tela.ajustes.secaoTopo).padding(.bottom, Tela.ajustes.secaoLinha)
+            }
+            Text(title)
+                .font(Fonts.font(Tela.ajustes.secao, 600))
+                .foregroundStyle(Cor.apoio)
+                .padding(.bottom, Tela.ajustes.secaoBase)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
@@ -61,6 +70,11 @@ struct Segments<Value: Hashable>: View {
     }
 }
 
+extension View {
+    /// The words of a row of the settings start where the titles do; its ground goes a little past them.
+    func flush() -> some View { padding(.horizontal, -Medida.linha.recuo) }
+}
+
 struct SwitchRow: View {
     let title: String
     let on: Bool
@@ -81,6 +95,7 @@ struct SwitchRow: View {
                     .accessibilityHidden(true)
             }
         }
+        .flush()
         .disabled(!enabled)
         .opacity(enabled ? 1 : opacidadeDesligado)
         .accessibilityValue(on ? "ligado" : "desligado")
@@ -99,6 +114,7 @@ struct ChoiceRow: View {
                 Text(title).font(Fonts.font(Tela.ajustes.texto, chosen ? 600 : 400))
             }
         }
+        .flush()
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
