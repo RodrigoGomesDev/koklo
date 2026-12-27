@@ -10,6 +10,7 @@ struct NewTabView: View {
 
     var body: some View {
         GeometryReader { area in
+            let day = model.isPrivate ? nil : today
             ScrollView {
                 VStack(spacing: 0) {
                     Wordmark()
@@ -27,14 +28,14 @@ struct NewTabView: View {
                     if !model.field.sections.isEmpty {
                         CommandRows(model: model, state: model.field, inBar: false)
                             .padding(.top, Tela.comando.base)
-                    } else if model.isPrivate {
-                        privateNote.padding(.top, Tela.novaAbaTela.sitesTopo)
+                    } else if let day {
+                        kept(day)
                     } else {
-                        kept
+                        privateNote.padding(.top, Tela.novaAbaTela.sitesTopo)
                     }
                 }
                 .frame(width: max(0, min(Tela.novaAbaTela.largura, area.size.width - 2 * Tela.novaAbaTela.margem)))
-                .padding(.top, Tela.novaAbaTela.topo)
+                .padding(.top, top(in: area.size.height, day))
                 .padding(.bottom, Tela.novaAbaTela.margem)
                 .frame(maxWidth: .infinity)
             }
@@ -100,39 +101,72 @@ struct NewTabView: View {
         }
     }
 
-    @ViewBuilder private var kept: some View {
-        let _ = model.app.changes
+    /// What the page shows below the field.
+    private struct Today {
+        var sites: [(name: String, url: URL, pinned: Bool)]
+        var room: Bool
+        var stops: [Stop]
+        var trails: [Trail]
+        var later: [Later]
+
+        var cardRows: Int { max(trails.count, min(later.count, 4)) }
+    }
+
+    private var today: Today {
+        _ = model.app.changes
         let store = model.app.store
         let now = Date()
-        let today = Calendar.current.startOfDay(for: now)
-        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today) ?? today
-        let stops = PathBuilder.stops(in: store.visits(from: today, to: now.addingTimeInterval(60)))
-        let trails = Array(PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: today)).prefix(4))
-        let later = store.later()
+        let start = Calendar.current.startOfDay(for: now)
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: start) ?? start
+        return Today(
+            sites: store.homeSites(),
+            // A ninth would not fit in the row.
+            room: store.pinned().count < 8,
+            stops: PathBuilder.stops(in: store.visits(from: start, to: now.addingTimeInterval(60))),
+            trails: Array(PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: start)).prefix(4)),
+            later: store.later())
+    }
 
-        sites.padding(.top, Tela.novaAbaTela.sitesTopo)
-        if !stops.isEmpty {
-            DayTrail(stops: stops) { model.go($0.url) }
-                .padding(.top, Tela.novaAbaTela.rastroTopo)
+    /// Where the page starts, so that what it holds sits a little above the middle of the window. It counts what
+    /// is there before anything is typed, so the field does not move while the suggestions come and go.
+    private func top(in height: CGFloat, _ day: Today?) -> CGFloat {
+        let tela = Tela.novaAbaTela.self
+        var content = tela.logoAltura + tela.buscaTopo + Medida.buscaNovaAba.altura
+        content += tela.sitesTopo + Medida.circuloSite + tela.siteVao + 20
+        if let day, !day.stops.isEmpty { content += tela.rastroTopo + tela.rastroAltura + 60 }
+        if let day, day.cardRows > 0 {
+            content += tela.cartoesTopo + CGFloat(day.cardRows) * tela.cartaoLinha + 60
         }
-        if !trails.isEmpty || !later.isEmpty {
+        return max(tela.topo, (height - content) * 0.4)
+    }
+
+    @ViewBuilder private func kept(_ day: Today) -> some View {
+        sites(day).padding(.top, Tela.novaAbaTela.sitesTopo)
+        if !day.stops.isEmpty {
+            Card(title: "Seu rastro de hoje") {
+                DayTrail(stops: day.stops) { model.go($0.url) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, Tela.novaAbaTela.rastroTopo)
+        }
+        if day.cardRows > 0 {
             HStack(alignment: .top, spacing: Tela.novaAbaTela.cartaoVao) {
-                if !trails.isEmpty { yesterdayCard(trails) }
-                if !later.isEmpty { laterCard(later) }
+                if !day.trails.isEmpty { yesterdayCard(day.trails) }
+                if !day.later.isEmpty { laterCard(day.later) }
             }
             // Both as tall as the taller one.
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, Tela.novaAbaTela.cartoesTopo)
+            .padding(.top, day.stops.isEmpty ? Tela.novaAbaTela.rastroTopo : Tela.novaAbaTela.cartaoVao)
         }
     }
 
-    private var sites: some View {
+    /// Side by side in the middle, however few they are.
+    private func sites(_ day: Today) -> some View {
         let store = model.app.store
-        let pinned = store.pinned().count
         return HStack(alignment: .top, spacing: 0) {
-            ForEach(store.homeSites(), id: \.url) { site in
+            ForEach(day.sites, id: \.url) { site in
                 SiteButton(icons: model.app.icons, url: site.url, name: site.name) { model.go(site.url) }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: Tela.novaAbaTela.siteLargura)
                     .contextMenu {
                         Button(site.pinned ? "Tirar Daqui" : "Fixar Aqui") {
                             if site.pinned { try? store.unpin(site.url) } else { try? store.pin(site.url) }
@@ -140,9 +174,8 @@ struct NewTabView: View {
                         }
                     }
             }
-            // A ninth would not fit in the row.
-            if pinned < 8 {
-                AddSiteButton { addSite() }.frame(maxWidth: .infinity)
+            if day.room {
+                AddSiteButton { addSite() }.frame(maxWidth: Tela.novaAbaTela.siteLargura)
             }
         }
         .accessibilityElement(children: .contain)
@@ -203,36 +236,32 @@ private struct DayTrail: View {
     let open: (Stop) -> Void
 
     /// Where the dots sit, high and low in turn.
-    private static let high: CGFloat = 42
-    private static let low: CGFloat = 60
-    private static let lead: CGFloat = 16
+    private static let high: CGFloat = 40
+    private static let low: CGFloat = 58
+    private static let lead: CGFloat = 8
+    /// What the snail needs past the end of the line.
+    private static let snail: CGFloat = 36
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Seu rastro de hoje")
-                .font(Fonts.font(Tela.novaAbaTela.continuarTitulo, Tipo.itemAtual.weight))
-                .foregroundStyle(Cor.apoio)
-                .accessibilityAddTraits(.isHeader)
-            GeometryReader { area in
-                let step = min(132, (area.size.width - 96) / CGFloat(max(1, stops.count)))
-                let points = stops.indices.map {
-                    CGPoint(x: Self.lead + CGFloat($0) * step, y: $0.isMultiple(of: 2) ? Self.low : Self.high)
-                }
-                let last = points.last ?? CGPoint(x: Self.lead, y: Self.low)
-                let end = CGPoint(x: last.x + min(step, 72), y: (Self.high + Self.low) / 2)
-                ZStack(alignment: .topLeading) {
-                    wave(points + [end])
-                        .stroke(Cor.foco, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .accessibilityHidden(true)
-                    ForEach(Array(zip(stops, points)), id: \.0.id) { stop, point in
-                        mark(stop, at: point, width: max(64, min(2 * step - 10, 150)))
-                    }
-                    Snail(side: 36).position(x: end.x + 14, y: end.y - 9).accessibilityHidden(true)
-                }
+        GeometryReader { area in
+            // Whether there are two stops or six, the line crosses the whole card.
+            let step = (area.size.width - Self.lead - Self.snail) / CGFloat(max(1, stops.count))
+            let points = stops.indices.map {
+                CGPoint(x: Self.lead + CGFloat($0) * step, y: $0.isMultiple(of: 2) ? Self.low : Self.high)
             }
-            .frame(height: Tela.novaAbaTela.rastroAltura)
+            let last = points.last ?? CGPoint(x: Self.lead, y: Self.low)
+            let end = CGPoint(x: last.x + step, y: (Self.high + Self.low) / 2)
+            ZStack(alignment: .topLeading) {
+                wave(points + [end])
+                    .stroke(Cor.foco, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .accessibilityHidden(true)
+                ForEach(Array(zip(stops, points)), id: \.0.id) { stop, point in
+                    mark(stop, at: point, width: max(64, min(2 * step - 10, 150)))
+                }
+                Snail(side: 36).position(x: end.x + 14, y: end.y - 9).accessibilityHidden(true)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Tela.novaAbaTela.rastroAltura)
     }
 
     @ViewBuilder private func mark(_ stop: Stop, at point: CGPoint, width: CGFloat) -> some View {
@@ -244,7 +273,7 @@ private struct DayTrail: View {
             open(stop)
         } label: {
             Circle()
-                .fill(stop.isSearch ? Cor.foco : Cor.superficie)
+                .fill(stop.isSearch ? Cor.foco : Cor.cartao)
                 .stroke(Cor.foco, lineWidth: 2)
                 .frame(width: stop.isSearch ? 13 : 10, height: stop.isSearch ? 13 : 10)
                 .frame(width: 26, height: 26)

@@ -266,8 +266,9 @@ nonisolated enum Tela {
         static let logoAltura: CGFloat = 76
         static let logoRecuo: CGFloat = 16
         static let margem: CGFloat = 24
-        static let rastroAltura: CGFloat = 118
+        static let rastroAltura: CGFloat = 104
         static let rastroTopo: CGFloat = 34
+        static let siteLargura: CGFloat = 96
         static let siteLetra: CGFloat = 21
         static let siteLetraPeso: CGFloat = 600
         static let siteNome: CGFloat = 14.5

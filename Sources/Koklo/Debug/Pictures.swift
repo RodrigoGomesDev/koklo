@@ -415,6 +415,20 @@
             empty.model.panel = .path
             browser.changed()
             await shot("rastro-vazio", empty)
+
+            // The new tab page of someone who has just started: little to show must not look broken.
+            for item in browser.store.later() { try? browser.store.removeLater(item.url) }
+            empty.model.panel = nil
+            for (number, query) in ["horário do museu", "conversor de medidas", "trilha perto de mim", "receita de sopa"]
+                .enumerated()
+            {
+                _ = try? browser.store.addVisit(
+                    tab: UUID(), url: SearchEngine.google.url(for: query), title: "", parent: nil,
+                    now: now.addingTimeInterval(Double(number - 4)))
+                browser.changed()
+                if number == 0 { await shot("nova-aba-uma-busca", empty) }
+            }
+            await shot("nova-aba-pouca-coisa", empty)
             return passed
         }
     }
