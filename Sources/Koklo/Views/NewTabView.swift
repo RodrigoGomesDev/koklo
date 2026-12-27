@@ -6,6 +6,7 @@ struct NewTabView: View {
     @Local private var knock = SecretKnock()
     /// Said for a moment after the hidden search is turned on or off.
     @Local private var said: String?
+    @Local private var allLater = false
 
     var body: some View {
         GeometryReader { area in
@@ -93,7 +94,7 @@ struct NewTabView: View {
         VStack(spacing: Tela.painel.vazioTituloBase) {
             Text("Janela privada")
                 .font(Fonts.font(Tela.painel.vazioTitulo, Tela.painel.vazioTituloPeso))
-            Text("O que você abrir aqui não vai para a memória nem para o caminho.")
+            Text("O que você abrir aqui não vai para a memória nem para o rastro.")
                 .font(Fonts.font(Tela.painel.vazioTexto, 400))
                 .foregroundStyle(Cor.apoio)
         }
@@ -102,37 +103,254 @@ struct NewTabView: View {
     @ViewBuilder private var kept: some View {
         let _ = model.app.changes
         let store = model.app.store
-        let sites = store.topSites()
-        let today = Calendar.current.startOfDay(for: Date())
+        let now = Date()
+        let today = Calendar.current.startOfDay(for: now)
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: today) ?? today
-        let trails = PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: today)).prefix(3)
+        let stops = PathBuilder.stops(in: store.visits(from: today, to: now.addingTimeInterval(60)))
+        let trails = Array(PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: today)).prefix(4))
+        let later = store.later()
 
-        if !sites.isEmpty {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(sites, id: \.url) { site in
-                    SiteButton(icons: model.app.icons, url: site.url, name: site.name) { model.go(site.url) }
-                        .frame(maxWidth: .infinity)
+        sites.padding(.top, Tela.novaAbaTela.sitesTopo)
+        if !stops.isEmpty {
+            DayTrail(stops: stops) { model.go($0.url) }
+                .padding(.top, Tela.novaAbaTela.rastroTopo)
+        }
+        if !trails.isEmpty || !later.isEmpty {
+            HStack(alignment: .top, spacing: Tela.novaAbaTela.cartaoVao) {
+                if !trails.isEmpty { yesterdayCard(trails) }
+                if !later.isEmpty { laterCard(later) }
+            }
+            // Both as tall as the taller one.
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, Tela.novaAbaTela.cartoesTopo)
+        }
+    }
+
+    private var sites: some View {
+        let store = model.app.store
+        let pinned = store.pinned().count
+        return HStack(alignment: .top, spacing: 0) {
+            ForEach(store.homeSites(), id: \.url) { site in
+                SiteButton(icons: model.app.icons, url: site.url, name: site.name) { model.go(site.url) }
+                    .frame(maxWidth: .infinity)
+                    .contextMenu {
+                        Button(site.pinned ? "Tirar Daqui" : "Fixar Aqui") {
+                            if site.pinned { try? store.unpin(site.url) } else { try? store.pin(site.url) }
+                            model.app.changed()
+                        }
+                    }
+            }
+            // A ninth would not fit in the row.
+            if pinned < 8 {
+                AddSiteButton { addSite() }.frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Seus sites")
+    }
+
+    private func addSite() {
+        let alert = NSAlert()
+        alert.messageText = "Adicionar um site"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.placeholderString = "exemplo.com.br"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Adicionar")
+        alert.addButton(withTitle: "Cancelar")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard case .address(let url)? = Omnibox.read(field.stringValue) else {
+            return model.say("Isso não é um endereço")
+        }
+        try? model.app.store.pin(url)
+        model.app.changed()
+    }
+
+    private func yesterdayCard(_ trails: [Trail]) -> some View {
+        Card(title: "Continuar de ontem") {
+            ForEach(trails) { trail in
+                CardRow(title: trail.name, detail: PathText.pages(trail.pages)) { model.go(trail.url) }
+            }
+        }
+    }
+
+    private func laterCard(_ later: [Later]) -> some View {
+        let minutes = later.compactMap(\.minutes).reduce(0, +)
+        let shown = allLater ? later : Array(later.prefix(4))
+        return Card(title: minutes > 0 ? "Para depois, \(minutes) min de leitura" : "Para depois") {
+            ForEach(shown) { item in
+                CardRow(title: item.title, detail: item.minutes.map { "\($0) min" } ?? "") {
+                    drop(item)
+                    model.go(item.url)
+                }
+                .contextMenu { Button("Tirar da Lista") { drop(item) } }
+            }
+            if later.count > shown.count {
+                QuietButton(title: "Mostrar as \(later.count)") { allLater = true }
+            }
+        }
+    }
+
+    private func drop(_ item: Later) {
+        try? model.app.store.removeLater(item.url)
+        model.app.changed()
+    }
+}
+
+/// The day as a line: each search and each site, with the snail where it has got to.
+private struct DayTrail: View {
+    let stops: [Stop]
+    let open: (Stop) -> Void
+
+    /// Where the dots sit, high and low in turn.
+    private static let high: CGFloat = 42
+    private static let low: CGFloat = 60
+    private static let lead: CGFloat = 16
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Seu rastro de hoje")
+                .font(Fonts.font(Tela.novaAbaTela.continuarTitulo, Tipo.itemAtual.weight))
+                .foregroundStyle(Cor.apoio)
+                .accessibilityAddTraits(.isHeader)
+            GeometryReader { area in
+                let step = min(132, (area.size.width - 96) / CGFloat(max(1, stops.count)))
+                let points = stops.indices.map {
+                    CGPoint(x: Self.lead + CGFloat($0) * step, y: $0.isMultiple(of: 2) ? Self.low : Self.high)
+                }
+                let last = points.last ?? CGPoint(x: Self.lead, y: Self.low)
+                let end = CGPoint(x: last.x + min(step, 72), y: (Self.high + Self.low) / 2)
+                ZStack(alignment: .topLeading) {
+                    wave(points + [end])
+                        .stroke(Cor.foco, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .accessibilityHidden(true)
+                    ForEach(Array(zip(stops, points)), id: \.0.id) { stop, point in
+                        mark(stop, at: point, width: max(64, min(2 * step - 10, 150)))
+                    }
+                    Snail(side: 36).position(x: end.x + 14, y: end.y - 9).accessibilityHidden(true)
                 }
             }
-            .padding(.top, Tela.novaAbaTela.sitesTopo)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Seus sites")
+            .frame(height: Tela.novaAbaTela.rastroAltura)
         }
-        if !trails.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Continuar de ontem")
-                    .font(Fonts.font(Tela.novaAbaTela.continuarTitulo, Tipo.itemAtual.weight))
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func mark(_ stop: Stop, at point: CGPoint, width: CGFloat) -> some View {
+        let above = point.y == Self.high
+        // Near the left edge the words start under the dot, so they stay inside.
+        let leading = point.x < width / 2
+        let center = leading ? point.x - 8 + width / 2 : point.x
+        Button {
+            open(stop)
+        } label: {
+            Circle()
+                .fill(stop.isSearch ? Cor.foco : Cor.superficie)
+                .stroke(Cor.foco, lineWidth: 2)
+                .frame(width: stop.isSearch ? 13 : 10, height: stop.isSearch ? 13 : 10)
+                .frame(width: 26, height: 26)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .position(point)
+        .accessibilityHidden(true)
+        Button {
+            open(stop)
+        } label: {
+            VStack(alignment: leading ? .leading : .center, spacing: 0) {
+                Text(stop.label).font(Fonts.font(13, 600)).lineLimit(1)
+                Text(PathText.clock(stop.at, calendar: .current))
+                    .font(Fonts.font(11.5, 400))
                     .foregroundStyle(Cor.apoio)
-                    .padding(.bottom, Tela.novaAbaTela.continuarTituloBase)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(Array(trails)) { trail in
-                    ContinueRow(title: trail.title, pages: trail.pages) { model.go(trail.url) }
+            }
+            .frame(width: width, alignment: leading ? .leading : .center)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(stop.url.absoluteString)
+        .position(x: center, y: above ? point.y - 27 : point.y + 27)
+    }
+
+    private func wave(_ points: [CGPoint]) -> SwiftUI.Path {
+        var path = SwiftUI.Path()
+        guard let first = points.first else { return path }
+        path.move(to: first)
+        for (from, to) in zip(points, points.dropFirst()) {
+            let half = (to.x - from.x) / 2
+            path.addCurve(
+                to: to, control1: CGPoint(x: from.x + half, y: from.y), control2: CGPoint(x: to.x - half, y: to.y))
+        }
+        return path
+    }
+}
+
+private struct Card<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(Fonts.font(Tela.novaAbaTela.continuarTitulo, Tipo.itemAtual.weight))
+                .foregroundStyle(Cor.apoio)
+                .padding(.bottom, Tela.novaAbaTela.continuarTituloBase)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(Tela.novaAbaTela.cartaoRecuo)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Cor.cartao, in: RoundedRectangle(cornerRadius: Tela.novaAbaTela.cartaoCanto, style: .circular))
+    }
+}
+
+private struct CardRow: View {
+    let title: String
+    let detail: String
+    let action: () -> Void
+    @Local private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Text(title).font(Fonts.font(Tela.novaAbaTela.continuarTexto, Tipo.detalhe.weight)).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(detail)
+                    .font(Fonts.font(Tela.novaAbaTela.continuarPaginas, Tipo.detalhe.weight))
+                    .foregroundStyle(Cor.apoio)
+                    .fixedSize()
+            }
+            .frame(height: Tela.novaAbaTela.cartaoLinha)
+            .background {
+                if hover {
+                    RoundedRectangle(cornerRadius: Medida.linha.canto, style: .circular)
+                        .fill(Cor.aoPassar)
+                        .padding(.horizontal, -8)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, Tela.novaAbaTela.continuarTopo)
-            .padding(.horizontal, Tela.novaAbaTela.continuarLado)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .hovering { hover = $0 }
+    }
+}
+
+private struct AddSiteButton: View {
+    let action: () -> Void
+    @Local private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: Tela.novaAbaTela.siteVao) {
+                Image(systemName: "plus")
+                    .font(.system(size: 18))
+                    .frame(width: Medida.circuloSite, height: Medida.circuloSite)
+                    .background(hover ? Cor.apertado : Cor.selecao, in: Circle())
+                Text("Adicionar").font(Fonts.font(Tela.novaAbaTela.siteNome, Tipo.detalhe.weight)).lineLimit(1)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hovering { hover = $0 }
+        .accessibilityLabel("Adicionar um site")
     }
 }
 
@@ -157,35 +375,5 @@ private struct SiteButton: View {
         .buttonStyle(.plain)
         .hovering { hover = $0 }
         .help(url.absoluteString)
-    }
-}
-
-private struct ContinueRow: View {
-    let title: String
-    let pages: Int
-    let action: () -> Void
-    @Local private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack {
-                Text(title).font(Fonts.font(Tela.novaAbaTela.continuarTexto, Tipo.detalhe.weight)).lineLimit(1)
-                Spacer()
-                Text(PathText.pages(pages))
-                    .font(Fonts.font(Tela.novaAbaTela.continuarPaginas, Tipo.detalhe.weight))
-                    .foregroundStyle(Cor.apoio)
-            }
-            .frame(height: Tela.novaAbaTela.continuarLinha)
-            .background {
-                if hover {
-                    RoundedRectangle(cornerRadius: Medida.linha.canto, style: .circular)
-                        .fill(Cor.aoPassar)
-                        .padding(.horizontal, -Medida.linha.recuo)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hovering { hover = $0 }
     }
 }

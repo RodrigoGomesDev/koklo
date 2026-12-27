@@ -22,6 +22,8 @@ extension TabPage: WKNavigationDelegate {
             return .cancel
         }
         if action.shouldPerformDownload { return .download }
+        // The last word wins: a form that redirects ends on a page that can simply be loaded again.
+        if mainFrame { sending = action.request.httpMethod == "POST" }
         if action.navigationType == .linkActivated, action.modifierFlags.contains(.command) {
             model?.open(address, from: self, activate: action.modifierFlags.contains(.shift))
             return .cancel
@@ -74,6 +76,8 @@ extension TabPage: WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        // A tab nobody is looking at waits asleep instead of loading again.
+        if model?.sleep(id) == true { return }
         arrival = .reload
         webView.reload()
     }
@@ -124,7 +128,8 @@ extension TabPage: WKUIDelegate {
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
         for action: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        model?.openChild(of: self, configuration: configuration)
+        // A script that opens a window keeps talking to it, unlike a link to a new tab.
+        model?.openChild(of: self, configuration: configuration, byScript: action.navigationType != .linkActivated)
     }
 
     func webViewDidClose(_ webView: WKWebView) { model?.close(id) }

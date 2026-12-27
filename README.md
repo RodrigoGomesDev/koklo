@@ -3,11 +3,19 @@
 A native Mac browser, built from scratch, that remembers what you read and shows the way back to it.
 The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Portuguese.
 
-![The window with the Path panel open](docs/janela.png)
+![The window with the Path panel open and two tabs of one search grouped as an island](docs/janela.png)
 
 ## What it does
 
-- **Path:** how you got to the page in a tab (a search, a page from its results, a link from there), day by day.
+- **Path:** how you got to the page in a tab (a search, a page from its results, a link from there), drawn as a
+  tree with its side ways, day by day.
+- **New tab:** the sites you pinned, today's way, the searches to pick up from yesterday and the pages left for
+  later, with how long they take to read.
+- **Islands:** neighbouring tabs that came out of the same search are joined, to keep for later or close at once.
+- **Sleeping tabs:** a tab left alone for ten minutes, or sooner when the Mac runs short of memory, gives its
+  memory back and loads again when chosen. One on screen, loading, making sound, using camera or microphone,
+  with something typed, that answered a sent form, or tied to a window a script opened stays awake, and there is
+  a switch in the settings and "Manter Acordada" in the tab's menu.
 - **Memory:** finds any sentence you have read, offline, opens the page at that paragraph and says why it came
   first.
 - **One field:** address, web search, what you already read, open tabs and commands.
@@ -35,6 +43,7 @@ Web searches go to the engine you chose, as in any browser.
 | `⌘T` `⌘W` `⇧⌘T` | new tab, close tab, bring it back |
 | `⌃Tab` `⌘1` to `⌘9` | move between tabs |
 | `⌘L` | the address and command field |
+| `⇧⌘D` | leave the page for later |
 | `⌘1` `⌘2` in that field | with the hidden search on: searchbr or the web engine |
 | `⌥⌘1` `⌥⌘2` `⌥⌘3` | Path, Memory, Ask |
 | `⌥⌘F` | search what you have read |
@@ -61,6 +70,9 @@ build/Koklo.app/Contents/MacOS/Koklo --snapshot build/captures                  
 build/Koklo.app/Contents/MacOS/Koklo --web build/sites youtube.com "a question"  # real sites
 ```
 
+To weigh the memory, open the debug build with `open -n build/Koklo.app --stdout <log> --args --weigh
+<addresses>` and run `python3 -I scripts/memory.py <pid>` at each line of the log that starts with `MEDIR`.
+
 ## Layout
 
 ```
@@ -75,6 +87,8 @@ scripts/            token generator and app build
 - The app is signed on the machine that builds it. Because of that, the key WebKit uses to guard what sites
   store is kept in a file of the app's folder rather than in the keychain.
 - searchbr's index is a hand-picked slice of the web, far smaller than a commercial engine's.
+- To tell whether a tab can be heard, and to end its process when it sleeps, Koklo calls parts of WebKit that
+  are not public. If a macOS update drops them, fewer tabs sleep and they give back memory more slowly.
 - Becoming the default browser, signing in to services and protected video have not been checked.
 - The dark and tinted app icons need Xcode.
 

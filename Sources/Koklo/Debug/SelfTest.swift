@@ -61,7 +61,7 @@
             _ = await script(model, "document.getElementById('b').click()")
             check("um link abre a página seguinte", await loaded(model, "/b"))
             var way = PathBuilder.steps(to: model.activePage?.visit, in: visits())
-            check("o caminho tem os dois passos, na ordem", way.map(\.url.path) == ["/a", "/b"])
+            check("o rastro tem os dois passos, na ordem", way.map(\.url.path) == ["/a", "/b"])
             model.back()
             check("voltar volta", await loaded(model, "/a"))
             check(
@@ -230,6 +230,8 @@
             await Snapshot.pause()
             check("fechar a janela privada não muda o que fica salvo", !browser.store.loadSession().joined().contains { $0.url?.query()?.contains("sim7741") == true })
 
+            await naps(a, base)
+
             print("# apagar")
             check("antes de apagar, a página está lá", browser.store.rememberedPage(a) != nil)
             try? browser.store.forget(page: a)
@@ -283,6 +285,130 @@
             return finish()
         }
 
+        /// Tabs that sleep, islands and reading later, each in a window of its own.
+        private func naps(_ a: URL, _ base: URL) async {
+            print("# abas que dormem")
+            let window = app.makeWindow()
+            let model = window.model
+            await Snapshot.arrange(window)
+            model.go(a)
+            _ = await loaded(model, "/a")
+            let first = model.strip.activeID
+            let step = model.activePage?.visit
+            model.openInNewTab(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            let second = model.strip.activeID
+            await browser.sleepIdle(after: 600)
+            check("uma aba vista há pouco não dorme", model.asleep.isEmpty)
+            weak let web = model.loadedPage(first)?.web
+            await browser.sleepIdle(after: 0)
+            check("uma aba parada dorme", model.asleep[first] != nil && model.loadedPage(first) == nil)
+            check("e a página dela é solta", await Snapshot.wait { web == nil })
+            check("a aba que está na tela não", model.asleep[second] == nil && model.loadedPage(second) != nil)
+            model.select(first)
+            let woke = await loaded(model, "/a")
+            check("escolher a aba traz a página de volta", woke && model.asleep[first] == nil)
+            check("no mesmo ponto do rastro", await Snapshot.wait { model.activePage?.visit == step })
+
+            _ = await script(model, "document.getElementById('campo').focus(); document.execCommand('insertText', false, 'oi')")
+            await Snapshot.pause(300)
+            model.select(second)
+            await browser.sleepIdle(after: 0)
+            check("quem tem algo digitado fica acordado", model.asleep[first] == nil)
+            model.select(first)
+            model.go(base.appending(path: "enviar"))
+            _ = await loaded(model, "/c")
+            model.select(second)
+            await browser.sleepIdle(after: 0)
+            check("quem veio de um formulário enviado também", model.asleep[first] == nil)
+            model.select(first)
+            model.go(base.appending(path: "janela"))
+            _ = await loaded(model, "/janela")
+            let tabs = model.strip.tabs.count
+            _ = await script(model, "document.getElementById('abrir').click()")
+            let opened = await Snapshot.wait { model.strip.tabs.count == tabs + 1 }
+            _ = await loaded(model, "/c")
+            let child = model.strip.activeID
+            model.select(second)
+            await browser.sleepIdle(after: 0)
+            check(
+                "uma janela aberta por script e quem a abriu ficam acordadas",
+                opened && model.asleep[first] == nil && model.asleep[child] == nil)
+            model.close(child)
+            model.select(first)
+            model.go(a)
+            _ = await loaded(model, "/a")
+            _ = await script(model, "document.getElementById('blank').click()")
+            _ = await Snapshot.wait { model.strip.activeID != first && model.strip.activeID != second }
+            _ = await loaded(model, "/c")
+            let kid = model.strip.activeID
+            _ = await script(model, "window.marca = 7")
+            await browser.sleepIdle(after: 0)
+            let mark = await script(model, "window.marca") as? Int
+            check("dormir uma aba não derruba a que ela abriu", model.asleep[first] != nil && mark == 7)
+            model.close(kid)
+            model.select(first)
+            _ = await loaded(model, "/a")
+            model.go(base.appending(path: "som"))
+            _ = await loaded(model, "/som")
+            _ = await script(model, "const s = document.getElementById('som'); s.muted = false; s.play(); 1")
+            await Snapshot.pause(1500)
+            model.select(second)
+            await browser.sleepIdle(after: 0)
+            check("quem está tocando fica acordado", model.asleep[first] == nil)
+            model.select(first)
+            _ = await script(model, "document.getElementById('som').muted = true")
+            await Snapshot.pause(1500)
+            model.select(second)
+            await browser.sleepIdle(after: 0)
+            check("som mudo não segura a aba", model.asleep[first] != nil)
+            browser.letTabsSleep(false)
+            model.select(first)
+            _ = await loaded(model, "/som")
+            model.select(second)
+            await browser.sleepIdle(after: 0)
+            check("desligado nos ajustes, ninguém dorme", model.asleep.isEmpty)
+            browser.letTabsSleep(true)
+
+            print("# para depois")
+            model.select(first)
+            model.go(a)
+            _ = await loaded(model, "/a")
+            model.keepForLater([first])
+            check(
+                "a página fica para depois, com o tempo de leitura",
+                await Snapshot.wait { browser.store.later().first.map { $0.url == a && ($0.minutes ?? 0) >= 1 } == true })
+            try? browser.store.removeLater(a)
+            window.performClose(nil)
+            await Snapshot.pause()
+
+            print("# ilhas")
+            let search = URL(string: "https://www.google.com/search?q=como+guardar+banana")!
+            TabPage.simulated[search] = "<title>como guardar banana</title><p>Resultados de mentira.</p>"
+            let other = app.makeWindow()
+            let isle = other.model
+            await Snapshot.arrange(other)
+            isle.go(search)
+            _ = await loaded(isle, "/search")
+            if let results = isle.activePage {
+                isle.open(base.appending(path: "b"), from: results, activate: false)
+                isle.open(base.appending(path: "c"), from: results, activate: false)
+            }
+            check(
+                "abas da mesma busca viram uma ilha",
+                await Snapshot.wait {
+                    isle.islands.first?.tabs.count == 3 && isle.islands.first?.query == "como guardar banana"
+                })
+            await Snapshot.pause(600)
+            await browser.sleepIdle(after: 0)
+            check("e continuam na ilha depois de dormir", isle.asleep.count == 2 && isle.islands.first?.tabs.count == 3)
+            if let island = isle.islands.first { isle.closeIsland(island) }
+            check("fechar a ilha fecha as abas dela", isle.strip.tabs.count == 1 && isle.strip.active.isNew)
+            other.performClose(nil)
+            await Snapshot.pause()
+            TabPage.simulated = [:]
+        }
+
         private func finish() -> Bool {
             print(passed ? "\(count) verificações, tudo certo" : "houve falhas")
             return passed
@@ -328,7 +454,7 @@
             await press(window, "2", 19, [.command, .option])
             check("Option-Command-2 abre a memória", model.panel == .memory)
             await press(window, "1", 18, [.command, .option])
-            check("Option-Command-1 abre o caminho", model.panel == .path)
+            check("Option-Command-1 abre o rastro", model.panel == .path)
             await press(window, "f", 3, .command)
             check("Command-F abre a busca na página", model.findText != nil)
             await press(window, "\u{1b}", 53)

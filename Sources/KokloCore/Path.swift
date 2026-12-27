@@ -38,8 +38,15 @@ public struct Trail: Identifiable, Equatable, Sendable {
     public var url: URL
     public var pages: Int
     public var startedAt: Date
+    /// The words searched, when the way started with a search.
+    public var search: String?
+    /// How the way is called: by what was searched, else by where it got.
+    public var name: String { search ?? title }
 
-    public init(id: Int64, title: String, letter: String, url: URL, pages: Int, startedAt: Date) {
+    public init(
+        id: Int64, title: String, letter: String, url: URL, pages: Int, startedAt: Date, search: String? = nil
+    ) {
+        self.search = search
         self.id = id
         self.title = title
         self.letter = letter
@@ -111,7 +118,8 @@ public enum PathBuilder {
                 let pages = ordered.filter { SearchEngine.search(in: $0.url) == nil }
                 return Trail(
                     id: key, title: last.displayTitle, letter: Site.letter(last.url), url: last.url,
-                    pages: max(1, pages.count), startedAt: first.at)
+                    pages: max(1, pages.count), startedAt: first.at,
+                    search: byID[key].flatMap { SearchEngine.search(in: $0.url)?.query })
             }
             .sorted { ($0.startedAt, $0.id) > ($1.startedAt, $1.id) }
     }
@@ -254,7 +262,8 @@ public enum PathText {
         // Names that a capital first letter alone gets wrong.
         let written = [
             "github": "GitHub", "gitlab": "GitLab", "linkedin": "LinkedIn", "youtube": "YouTube",
-            "whatsapp": "WhatsApp", "stackoverflow": "Stack Overflow", "duckduckgo": "DuckDuckGo",
+            "whatsapp": "WhatsApp", "stackoverflow": "Stack Overflow", "duckduckgo": "DuckDuckGo", "bbc": "BBC",
+            "g1": "g1", "nasa": "NASA", "tudogostoso": "TudoGostoso",
         ]
         return written[String(main)] ?? main.prefix(1).uppercased() + main.dropFirst()
     }
@@ -272,6 +281,6 @@ public enum PathText {
     }
 
     public static func detail(_ trail: Trail, calendar: Calendar) -> String {
-        "\(pages(trail.pages)), \(clock(trail.startedAt, calendar: calendar))"
+        (trail.search == nil ? "" : "busca, ") + "\(pages(trail.pages)), \(clock(trail.startedAt, calendar: calendar))"
     }
 }

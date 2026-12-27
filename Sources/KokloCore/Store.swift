@@ -11,7 +11,20 @@ public final class Store {
 
     private func migrate() throws {
         let version = try db.query("PRAGMA user_version") { $0.int(0) }.first ?? 0
-        guard version < 1 else { return }
+        if version < 1 { try createTables() }
+        if version < 2 {
+            try db.transaction {
+                try db.execute(
+                    """
+                    CREATE TABLE later(url TEXT PRIMARY KEY, title TEXT NOT NULL, minutes INTEGER, at REAL NOT NULL);
+                    CREATE TABLE pinned(url TEXT PRIMARY KEY, at REAL NOT NULL);
+                    PRAGMA user_version = 2;
+                    """)
+            }
+        }
+    }
+
+    private func createTables() throws {
         try db.transaction {
             try db.execute(
                 """
@@ -69,6 +82,12 @@ public final class Store {
     public var remembers: Bool {
         get { setting("remember") != "no" }
         set { try? set("remember", newValue ? "yes" : "no") }
+    }
+
+    /// Whether tabs left alone give their memory back to the Mac.
+    public var tabsSleep: Bool {
+        get { setting("sleep") != "no" }
+        set { try? set("sleep", newValue ? "yes" : "no") }
     }
 
     // MARK: - Open tabs

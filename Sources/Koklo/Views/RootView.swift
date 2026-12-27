@@ -56,6 +56,22 @@ private struct SurfaceView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .overlay(alignment: .bottom) {
+                if let notice = model.notice {
+                    Text(notice)
+                        .font(Tipo.abaAtiva.font)
+                        .padding(.horizontal, 18)
+                        .frame(height: 36)
+                        .background {
+                            Capsule().fill(Cor.cartao)
+                                .shadow(color: .black.opacity(0.22), radius: 10, y: 4)
+                        }
+                        .padding(.bottom, 18)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
+            }
+            .animation(still ? nil : .easeOut(duration: Movimento.painel), value: model.notice)
             .clipped()
             .animation(still ? nil : .easeOut(duration: Movimento.painel), value: model.panel)
         }

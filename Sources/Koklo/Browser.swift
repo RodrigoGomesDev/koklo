@@ -18,7 +18,7 @@ struct Folders {
         #if DEBUG
             let arguments = CommandLine.arguments
             // Pictures and self tests never see the person's own files.
-            if arguments.contains("--snapshot") || arguments.contains("--selftest") || arguments.contains("--web") {
+            if !Set(["--snapshot", "--selftest", "--web", "--weigh"]).isDisjoint(with: arguments) {
                 data = files.temporaryDirectory.appending(path: "koklo-test-\(UUID().uuidString)")
                 downloads = data.appending(path: "Downloads")
             }
@@ -53,9 +53,14 @@ final class Browser {
     private(set) var engine: SearchEngine
     private(set) var remembers: Bool
     private(set) var ownSearch: Bool
+    private(set) var tabsSleep: Bool
 
     @ObservationIgnored private(set) var windows: [BrowserModel] = []
     @ObservationIgnored private var saving: Task<Void, Never>?
+    /// How long a tab is left alone before it sleeps.
+    @ObservationIgnored var idleBeforeSleep: TimeInterval = 10 * 60
+    @ObservationIgnored private var pressure: DispatchSourceMemoryPressure?
+    @ObservationIgnored private var ticks = 0
     /// Tests shorten the time it takes for a page to count as read.
     @ObservationIgnored var secondsToRead: TimeInterval = 15
 
@@ -70,6 +75,32 @@ final class Browser {
         engine = store.externalEngine
         remembers = store.remembers
         ownSearch = store.ownSearch
+        tabsSleep = store.tabsSleep
+        watchMemory()
+    }
+
+    func letTabsSleep(_ on: Bool) {
+        store.tabsSleep = on
+        tabsSleep = on
+    }
+
+    func sleepIdle(after idle: TimeInterval? = nil) async {
+        guard tabsSleep else { return }
+        for model in windows { await model.sleepIdle(after: idle ?? idleBeforeSleep) }
+    }
+
+    /// When the Mac runs short of memory, the tabs do not wait their turn.
+    private func watchMemory() {
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let source = self.pressure else { return }
+                let idle: TimeInterval = source.data.contains(.critical) ? 0 : 60
+                Task { await self.sleepIdle(after: idle) }
+            }
+        }
+        source.resume()
+        pressure = source
     }
 
     /// The hidden search is on and its index is here.
@@ -126,6 +157,9 @@ final class Browser {
 
     /// Called once a second.
     func tick() {
+        // Sleeping tabs goes on while another app is in front: that is when the memory is wanted.
+        ticks += 1
+        if ticks % 10 == 0 { Task { await sleepIdle() } }
         guard NSApp.isActive else { return }
         for model in windows where model.isFront {
             model.activePage?.tick(secondsToRead: secondsToRead)

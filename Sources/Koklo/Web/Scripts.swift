@@ -92,6 +92,26 @@ import WebKit
         return true;
         """
 
+    /// Notes that something was typed or chosen in the page, so its tab is not put to sleep. Search boxes
+    /// don't count.
+    static let typed = """
+        let told = 0;
+        addEventListener('input', (event) => {
+          if (!event.isTrusted || Date.now() - told < 2000) return;
+          const field = event.target;
+          const role = field && field.getAttribute && field.getAttribute('role');
+          if (field && (field.type === 'search' || ['search', 'searchbox', 'combobox'].includes(role))) return;
+          told = Date.now();
+          webkit.messageHandlers.typed.postMessage(true);
+        }, { capture: true, passive: true });
+        """
+
+    /// True when a video or a long sound was started and not finished. Muted ones don't count.
+    static let watching = """
+        return [...document.querySelectorAll('video,audio')].some(
+          (m) => !m.muted && !m.ended && m.currentTime > 5 && !(m.duration <= 60));
+        """
+
     /// The icon the page declares.
     static let icon = """
         const links = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')];

@@ -30,6 +30,12 @@ struct SettingsPanelView: View {
                     }
                     note("\(PathText.pages(store.rememberedCount())) neste Mac, e nada sai daqui.")
 
+                    heading("Abas")
+                    SwitchRow(title: "Abas paradas dormem", on: model.app.tabsSleep) {
+                        model.app.letTabsSleep(!model.app.tabsSleep)
+                    }
+                    note("Depois de 10 minutos sem uso devolvem a memória ao Mac, e voltam quando você clica.")
+
                     heading("Apagar")
                     if let url = model.currentURL, let site {
                         action("Esta página") {
@@ -46,15 +52,15 @@ struct SettingsPanelView: View {
                             }
                         }
                     }
-                    action("O dia de hoje", confirm: "Apagar o que você leu e o caminho de hoje?") {
+                    action("O dia de hoje", confirm: "Apagar o que você leu e o rastro de hoje?") {
                         try? store.forget(dayOf: Date(), calendar: .current)
                     }
-                    action("O dia de ontem", confirm: "Apagar o que você leu e o caminho de ontem?") {
+                    action("O dia de ontem", confirm: "Apagar o que você leu e o rastro de ontem?") {
                         if let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date()) {
                             try? store.forget(dayOf: yesterday, calendar: .current)
                         }
                     }
-                    action("Tudo", confirm: "Apagar toda a memória e todo o caminho?") {
+                    action("Tudo", confirm: "Apagar toda a memória e todo o rastro?") {
                         try? store.forgetEverything()
                         model.app.icons.forget()
                     }

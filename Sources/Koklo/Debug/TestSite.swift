@@ -54,6 +54,18 @@
                 Data("<!doctype html><meta charset=\"utf-8\"><title>\(title)</title><body>\(body)".utf8))
         }
 
+        /// Eight seconds of a WAV with nothing in it, so the tests can play a sound nobody hears.
+        private static let silence: Data = {
+            let samples = 64_000
+            func number(_ value: Int, _ bytes: Int) -> Data {
+                Data((0..<bytes).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) })
+            }
+            var wav = Data("RIFF".utf8) + number(36 + samples, 4) + Data("WAVEfmt ".utf8)
+            wav += number(16, 4) + number(1, 2) + number(1, 2) + number(8000, 4) + number(8000, 4)
+            wav += number(1, 2) + number(8, 2) + Data("data".utf8) + number(samples, 4)
+            return wav + Data(repeating: 128, count: samples)
+        }()
+
         private static func reply(_ path: String) -> Data {
             let filler = (1...40).map { "<p>Parágrafo de enchimento número \($0), só para a página ter rolagem.</p>" }
                 .joined()
@@ -106,6 +118,21 @@
                     <form id="f" method="get" action="/c"></form>
                     <script>setTimeout(function(){document.getElementById('f').submit()}, 300)</script>
                     """)
+            case "/enviar":
+                return page(
+                    "Enviando",
+                    """
+                    <form id="f" method="post" action="/c"><input type="hidden" name="a" value="1"></form>
+                    <script>setTimeout(function(){document.getElementById('f').submit()}, 300)</script>
+                    """)
+            case "/janela":
+                return page(
+                    "Abre uma janela",
+                    "<p><button id=\"abrir\" onclick=\"window.open('/c', 'j', 'width=300,height=200')\">Abrir</button></p>")
+            case "/som":
+                return page(
+                    "Um som",
+                    "<audio id=\"som\" loop muted src=\"data:audio/wav;base64,\(silence.base64EncodedString())\"></audio>")
             case "/chamar":
                 return page(
                     "Chamada",

@@ -47,6 +47,17 @@ final class TabPage: NSObject {
     /// A paragraph to scroll to once the page is in, when it was opened from the memory.
     @ObservationIgnored var reveal: MemoryHit?
 
+    // What would be lost if the tab slept.
+    /// When it was last on screen.
+    @ObservationIgnored var seen = Date()
+    @ObservationIgnored var typed = false
+    /// The page on screen answered a sent form; `sending` is about the one still coming.
+    @ObservationIgnored private(set) var posted = false
+    @ObservationIgnored var sending = false
+    /// The tab whose script opened this one.
+    @ObservationIgnored var openedBy: UUID?
+    var keptAwake = false
+
     // Reading of the page on screen.
     @ObservationIgnored private var secondsHere: TimeInterval = 0
     @ObservationIgnored private var unwrittenVisit: TimeInterval = 0
@@ -158,6 +169,47 @@ final class TabPage: NSObject {
 
     func stop() { web.stopLoading() }
 
+    // MARK: - Sleeping
+
+    /// Whether the page can be heard now. WebKit does not make this public: what it offers only says that
+    /// something plays, muted or not, and pages with a silent looping video would never sleep. nil if a later
+    /// macOS drops it.
+    private var audible: Bool? {
+        let key = "_isPlayingAudio"
+        guard web.responds(to: NSSelectorFromString(key)) else { return nil }
+        return web.value(forKey: key) as? Bool
+    }
+
+    /// The web process holding this page, while macOS still says which.
+    var processID: Int? {
+        let key = "_webProcessIdentifier"
+        guard web.responds(to: NSSelectorFromString(key)), let id = web.value(forKey: key) as? Int else { return nil }
+        return id == 0 ? nil : id
+    }
+
+    /// Why the page can't give its memory back, or nil when it can and loses nothing that matters. One with
+    /// something typed, that answered a sent form, or that is playing, filming or listening stays awake.
+    func whyAwake() async -> String? {
+        if keptAwake { return "mantida acordada" }
+        if typed { return "tem algo digitado" }
+        if posted { return "veio de um formulário" }
+        guard failure == nil, let address = web.url, ["http", "https"].contains(address.scheme ?? "") else {
+            return "não é uma página da web"
+        }
+        if web.isLoading { return "carregando" }
+        if web.cameraCaptureState != .none || web.microphoneCaptureState != .none { return "câmera ou microfone" }
+        if web.fullscreenState != .notInFullscreen { return "tela cheia" }
+        if let audible {
+            if audible { return "tocando" }
+        } else if await web.requestMediaPlaybackState() == .playing {
+            return "tocando"
+        }
+        let watching = try? await web.callAsyncJavaScript(Scripts.watching, contentWorld: Scripts.world)
+        guard let watching = watching as? Bool else { return "a página não respondeu" }
+        if watching { return "vídeo ou som pela metade" }
+        return web.url == address ? nil : "mudou de endereço"
+    }
+
     // MARK: - The Path
 
     /// How a page changed its own address, in WebKit's numbering.
@@ -169,6 +221,7 @@ final class TabPage: NSObject {
     func moved(_ how: SameDocument) {
         guard let address = web.url else { return }
         url = address
+        if how != .anchor { typed = false }
         // An anchor leads to another part of the same page.
         if Store.pageKey(address) != recorded.map(Store.pageKey) {
             flush()
@@ -308,6 +361,9 @@ final class TabPage: NSObject {
         resetReading()
         url = address
         failure = nil
+        typed = false
+        posted = sending
+        sending = false
         record(address, as: arrival)
         arrival = .other
         model?.arrived(self)
@@ -366,15 +422,21 @@ final class TabPage: NSObject {
         model?.tabChanged(self)
     }
 
-    /// The tab is going away.
-    func shutDown() {
+    /// The tab is going away. WebKit keeps the process of a page let go in case it is wanted again; a tab that
+    /// sleeps wants its memory back now, so it ends the process when no other tab is in it.
+    func shutDown(endingProcess: Bool = false) {
         flush()
         watches = []
         web.stopLoading()
         web.navigationDelegate = nil
         web.uiDelegate = nil
-        // Stops sound and video at once.
-        web.loadHTMLString("", baseURL: nil)
+        let end = NSSelectorFromString("_killWebContentProcessAndResetState")
+        if endingProcess, web.responds(to: end) {
+            web.perform(end)
+        } else {
+            // Stops sound and video at once.
+            web.loadHTMLString("", baseURL: nil)
+        }
         web.removeFromSuperview()
     }
 }

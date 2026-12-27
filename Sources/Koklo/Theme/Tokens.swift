@@ -211,6 +211,10 @@ nonisolated enum Tela {
         static let topo: CGFloat = 49
         static let veu: CGFloat = 0.55
     }
+    enum ilha {
+        static let nome: CGFloat = 92
+        static let recuo: CGFloat = 6
+    }
     enum janela {
         static let inicial = CGSize(width: 1440, height: 900)
     }
@@ -244,8 +248,13 @@ nonisolated enum Tela {
     enum novaAbaTela {
         static let buscaPonto: CGFloat = 17
         static let buscaRecuo: CGFloat = 26
-        static let buscaTopo: CGFloat = 46
+        static let buscaTopo: CGFloat = 30
         static let buscaVao: CGFloat = 16
+        static let cartaoCanto: CGFloat = 20
+        static let cartaoLinha: CGFloat = 36
+        static let cartaoRecuo: CGFloat = 16
+        static let cartaoVao: CGFloat = 14
+        static let cartoesTopo: CGFloat = 22
         static let continuarLado: CGFloat = 26
         static let continuarLinha: CGFloat = 44
         static let continuarPaginas: CGFloat = 14.5
@@ -254,18 +263,20 @@ nonisolated enum Tela {
         static let continuarTituloBase: CGFloat = 8
         static let continuarTopo: CGFloat = 56
         static let largura: CGFloat = 680
-        static let logoAltura: CGFloat = 104
-        static let logoRecuo: CGFloat = 22
+        static let logoAltura: CGFloat = 76
+        static let logoRecuo: CGFloat = 16
         static let margem: CGFloat = 24
+        static let rastroAltura: CGFloat = 118
+        static let rastroTopo: CGFloat = 34
         static let siteLetra: CGFloat = 21
         static let siteLetraPeso: CGFloat = 600
         static let siteNome: CGFloat = 14.5
         static let siteVao: CGFloat = 12
-        static let sitesTopo: CGFloat = 52
+        static let sitesTopo: CGFloat = 30
         static let sombraOpacidade: CGFloat = 0.09
         static let sombraRaio: CGFloat = 17
         static let sombraY: CGFloat = 10
-        static let topo: CGFloat = 74
+        static let topo: CGFloat = 40
     }
     enum painel {
         static let cantoSolto: CGFloat = 20
@@ -349,6 +360,12 @@ nonisolated enum Tela {
         static let opcaoRecuo: CGFloat = 18
         static let opcaoTexto: CGFloat = 15.5
         static let topo: CGFloat = 210
+    }
+    enum rastro {
+        static let coluna: CGFloat = 20
+        static let linha: CGFloat = 56
+        static let ponto: CGFloat = 11
+        static let traco: CGFloat = 2
     }
     enum semInternet {
         static let botaoAltura: CGFloat = 44

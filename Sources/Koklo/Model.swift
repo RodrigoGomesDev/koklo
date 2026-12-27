@@ -12,7 +12,7 @@ enum Panel: String {
 
     var label: String {
         switch self {
-        case .path: "Caminho"
+        case .path: "Rastro"
         case .memory: "Memória"
         case .ask: "Perguntar"
         case .favorites: "Favoritos"
@@ -49,8 +49,17 @@ final class BrowserModel {
     private(set) var arrivals = 0
     /// Bumped to put the cursor in the memory search.
     var memoryFocus = 0
-    /// Counts web views made, so the tab strip notices a new one.
+    /// Counts web views made and let go, so the tab strip notices.
     private var loaded = 0
+    /// Tabs that gave their memory back. What they had waits in `waiting`.
+    private(set) var asleep: [UUID: Nap] = [:]
+    /// Said for a moment over the page.
+    private(set) var notice: String?
+
+    struct Nap {
+        /// The step of the way it was on.
+        var visit: Int64?
+    }
 
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored var closing = false
@@ -110,7 +119,7 @@ final class BrowserModel {
     func showActive() {
         let tab = strip.active
         guard !tab.isNew, pages[tab.id] == nil, let url = tab.url else { return }
-        let page = makePage(tab.id)
+        let page = makePage(tab.id, opener: asleep.removeValue(forKey: tab.id)?.visit)
         page.restore(state: waiting.removeValue(forKey: tab.id), address: url)
     }
 
@@ -142,6 +151,7 @@ final class BrowserModel {
     // MARK: - Tabs
 
     func select(_ id: UUID) {
+        activePage?.seen = Date()
         command = nil
         field = CommandState()
         strip.select(id)
@@ -168,6 +178,7 @@ final class BrowserModel {
         animate(.easeOut(duration: Movimento.abaNova)) { kept = strip.close(id) }
         pages.removeValue(forKey: id)?.shutDown()
         waiting[id] = nil
+        asleep[id] = nil
         showActive()
         app.scheduleSave()
         if !kept { window?.performClose(nil) }
@@ -194,11 +205,12 @@ final class BrowserModel {
     }
 
     /// The web view WebKit asks for when a page opens a window.
-    func openChild(of opener: TabPage, configuration: WKWebViewConfiguration) -> WKWebView {
+    func openChild(of opener: TabPage, configuration: WKWebViewConfiguration, byScript: Bool) -> WKWebView {
         let tab = BrowserTab(title: "Carregando", url: URL(string: "about:blank"))
         animate(.easeOut(duration: Movimento.abaNova)) { strip.open(tab, from: opener.id, activate: true) }
         let page = makePage(tab.id, configuration: configuration, opener: opener.visit)
         page.arrival = .link
+        if byScript { page.openedBy = opener.id }
         return page.web
     }
 
@@ -282,6 +294,7 @@ final class BrowserModel {
         }
         let page = pages[id] ?? makePage(id)
         waiting[id] = nil
+        asleep[id] = nil
         page.load(url, arrival: arrival)
         window?.makeFirstResponder(page.web)
     }
@@ -367,6 +380,91 @@ final class BrowserModel {
         guard let url = currentURL else { return }
         _ = try? app.store.toggleFavorite(url, title: strip.active.title)
         app.changed()
+    }
+
+    // MARK: - Sleeping tabs
+
+    /// Gives a tab's memory back to the Mac. Only its look changes, and choosing it brings the page back.
+    @discardableResult
+    func sleep(_ id: UUID) -> Bool {
+        guard id != strip.activeID, let page = pages[id] else { return false }
+        waiting[id] = page.state
+        asleep[id] = Nap(visit: page.visit)
+        pages[id] = nil
+        // A page opened from another can live in the same process, which then has to stay.
+        let process = page.processID
+        let shared = app.windows.contains { $0.pages.values.contains { $0.processID == process } }
+        page.shutDown(endingProcess: process != nil && !shared)
+        loaded += 1
+        return true
+    }
+
+    /// Puts to sleep every tab left alone for `idle` seconds that loses nothing by it.
+    func sleepIdle(after idle: TimeInterval) async {
+        activePage?.seen = Date()
+        // A download goes on through the page that started it.
+        guard app.downloads.running.isEmpty else { return }
+        for (id, page) in pages where Date().timeIntervalSince(page.seen) >= idle {
+            guard id != strip.activeID, !isTied(page), await page.whyAwake() == nil else { continue }
+            // The answer took a moment: the tab may have been chosen or closed meanwhile.
+            if pages[id] === page, Date().timeIntervalSince(page.seen) >= idle { sleep(id) }
+        }
+    }
+
+    /// A window a script opened talks to the one that opened it: both stay while both are open.
+    private func isTied(_ page: TabPage) -> Bool {
+        if let opener = page.openedBy, strip[opener] != nil { return true }
+        return pages.values.contains { $0.openedBy == page.id }
+    }
+
+    // MARK: - Islands and later
+
+    /// Neighbouring tabs that grew from the same search. A private window keeps no way, so it has none.
+    var islands: [Island] {
+        guard !isPrivate, strip.tabs.count > 1 else { return [] }
+        _ = app.changes
+        _ = loaded
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let since = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+        let tabs = strip.tabs.map { tab in
+            let shown = pages[tab.id]?.visit ?? asleep[tab.id]?.visit
+            return (id: tab.id, visit: shown ?? tab.url.flatMap { app.store.latestVisit(of: $0, since: since) })
+        }
+        return Islands.find(tabs: tabs, in: app.store.visits(from: since, to: Date().addingTimeInterval(60)))
+    }
+
+    func closeIsland(_ island: Island) {
+        if island.tabs.count >= strip.tabs.count { newTab() }
+        island.tabs.forEach { close($0) }
+    }
+
+    /// Puts the pages of these tabs aside to read later. The tabs stay where they are.
+    func keepForLater(_ ids: [UUID]) {
+        let tabs = ids.compactMap { strip[$0] }.filter { ["http", "https"].contains($0.url?.scheme ?? "") }
+        guard !tabs.isEmpty else { return }
+        Task {
+            for tab in tabs {
+                guard let url = tab.url else { continue }
+                var minutes: Int?
+                if let web = pages[tab.id]?.web {
+                    let text = try? await web.callAsyncJavaScript(Scripts.text, contentWorld: Scripts.world) as? [String]
+                    let words = text?.reduce(0) { $0 + $1.split(whereSeparator: \.isWhitespace).count } ?? 0
+                    if words > 0 { minutes = Later.minutes(words: words) }
+                }
+                try? app.store.keepForLater(url, title: tab.title, minutes: minutes)
+            }
+            app.changed()
+            say(tabs.count == 1 ? "Guardada para depois" : "\(tabs.count) páginas guardadas para depois")
+        }
+    }
+
+    func say(_ text: String) {
+        notice = text
+        Task {
+            try? await Task.sleep(for: .seconds(2.2))
+            if notice == text { notice = nil }
+        }
     }
 
     // MARK: - Command bar

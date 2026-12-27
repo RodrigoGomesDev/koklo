@@ -7,7 +7,7 @@ struct FirstRunView: View {
     @Local private var engine = SearchEngine.google
 
     private let features = [
-        ("text.alignleft", "Caminho", "Como você chegou em cada página"),
+        ("text.alignleft", "Rastro", "Como você chegou em cada página"),
         ("bookmark", "Memória", "Busque qualquer frase que já leu"),
         ("bubble.left", "Perguntar", "Respostas só com o que você leu"),
     ]

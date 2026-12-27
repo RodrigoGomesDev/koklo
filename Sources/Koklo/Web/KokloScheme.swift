@@ -111,6 +111,18 @@ final class KokloScheme: NSObject, WKURLSchemeHandler {
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.mediaTypesRequiringUserActionForPlayback = .audio
         configuration.setURLSchemeHandler(KokloScheme(app: app), forURLScheme: "koklo")
+        let content = configuration.userContentController
+        content.addUserScript(
+            WKUserScript(
+                source: Scripts.typed, injectionTime: .atDocumentStart, forMainFrameOnly: false, in: Scripts.world))
+        content.add(TypedHandler(), contentWorld: Scripts.world, name: "typed")
         return configuration
+    }
+}
+
+/// Hears from a page that something was typed in it.
+private final class TypedHandler: NSObject, WKScriptMessageHandler {
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        (message.webView?.navigationDelegate as? TabPage)?.typed = true
     }
 }

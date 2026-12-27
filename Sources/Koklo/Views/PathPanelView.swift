@@ -50,36 +50,36 @@ struct PathPanelView: View {
         let _ = model.app.changes
         let visits = model.isPrivate ? [] : model.app.store.visits(onDayOf: Date(), calendar: .current)
         let current = model.strip.active.isNew ? nil : model.activePage?.visit
-        let steps = PathBuilder.steps(to: current, in: visits)
+        let rows = PathBuilder.tree(around: current, in: visits)
         let earlier = PathBuilder.trails(excluding: current, in: visits)
 
-        PanelFrame(model: model, panel: .path, subtitle: "Como você chegou nesta aba") {
-            if steps.isEmpty && earlier.isEmpty {
+        PanelFrame(model: model, panel: .path, subtitle: "Como você chegou aqui") {
+            if rows.isEmpty && earlier.isEmpty {
                 EmptyNote(
                     title: model.isPrivate ? "Janela privada" : "O dia está limpo",
                     text: model.isPrivate
-                        ? "Aqui o caminho não é guardado." : "Busque ou abra uma página. O caminho aparece aqui."
+                        ? "Aqui o rastro não é guardado." : "Busque ou abra uma página. O rastro aparece aqui."
                 )
                 .padding(.top, Tela.painel.vazioTopo - 120)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(steps) { step in
-                            row(step, current: step.id == steps.last?.id)
+                        ForEach(rows) { row in
+                            line(row, first: row.id == rows.first?.id, current: row.id == current)
                         }
                         if !earlier.isEmpty {
                             Text("Mais cedo, hoje")
                                 .font(Fonts.font(Tela.painel.secao, Tela.painel.secaoPeso))
                                 .foregroundStyle(Cor.apoio)
-                                .padding(.top, steps.isEmpty ? 0 : Tela.painel.secaoTopo)
+                                .padding(.top, rows.isEmpty ? 0 : Tela.painel.secaoTopo)
                                 .padding(.horizontal, Tela.painel.secaoLado)
                                 .padding(.bottom, Tela.painel.secaoBase)
                                 .accessibilityAddTraits(.isHeader)
                             ForEach(earlier) { trail in
                                 RowButton(action: { open(trail) }) {
                                     PathLine(
-                                        icons: model.app.icons, url: trail.url, letter: trail.letter, search: false,
-                                        title: trail.title,
+                                        icons: model.app.icons, url: trail.url, letter: trail.letter,
+                                        search: trail.search != nil, title: trail.name,
                                         detail: PathText.detail(trail, calendar: .current), current: false)
                                 }
                             }
@@ -94,12 +94,20 @@ struct PathPanelView: View {
             Movimento.avancarCaminho.atraso), value: current)
     }
 
-    private func row(_ step: PathStep, current: Bool) -> some View {
-        let search = if case .search = step.source { true } else { false }
-        return RowButton(action: { model.revisit(step.url) }) {
-            PathLine(
-                icons: model.app.icons, url: step.url, letter: step.letter, search: search, title: step.title,
-                detail: PathText.detail(step, isCurrent: current, calendar: .current), current: current)
+    private func line(_ row: TreeRow, first: Bool, current: Bool) -> some View {
+        let step = row.step
+        return RowButton(height: Tela.rastro.linha, inset: Tela.painel.linhaVao / 2, action: { model.revisit(step.url) }) {
+            HStack(spacing: Tela.painel.linhaVao) {
+                TreeLines(row: row, first: first, current: current)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(step.title).font(current ? Tipo.itemAtual.font : Tipo.item.font)
+                    Text(PathText.detail(step, isCurrent: current, calendar: .current))
+                        .font(Tipo.detalhe.font)
+                        .foregroundStyle(Cor.apoio)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .background {
             if current {
@@ -113,6 +121,62 @@ struct PathPanelView: View {
 
     private func open(_ trail: Trail) {
         if model.strip.active.isNew { model.go(trail.url) } else { model.openInNewTab(trail.url) }
+    }
+}
+
+/// The part of the tree one row draws: the lines that pass, the turn into a side way and this step's mark.
+/// A search is a filled dot, a page a hollow one, and the snail is where you are.
+private struct TreeLines: View {
+    let row: TreeRow
+    let first: Bool
+    let current: Bool
+
+    /// Side ways further out than this share a column.
+    private nonisolated static let deepest = 3
+    private nonisolated static let middle = Tela.rastro.ponto / 2 + 2
+
+    var body: some View {
+        let depth = min(row.depth, Self.deepest)
+        let search = if case .search = row.step.source { true } else { false }
+        let height = Tela.rastro.linha
+        // Level with the title.
+        let mark = height / 2 - 8
+        ZStack(alignment: .topLeading) {
+            Canvas { context, size in
+                func x(_ column: Int) -> CGFloat { CGFloat(column) * Tela.rastro.coluna + Self.middle }
+                var lines = SwiftUI.Path()
+                for column in Set(row.passing.map { min($0, Self.deepest) }) where column != depth {
+                    lines.move(to: CGPoint(x: x(column), y: 0))
+                    lines.addLine(to: CGPoint(x: x(column), y: size.height))
+                }
+                if row.branches && depth > 0 {
+                    lines.move(to: CGPoint(x: x(depth - 1), y: 0))
+                    lines.addLine(to: CGPoint(x: x(depth - 1), y: mark - 9))
+                    lines.addQuadCurve(
+                        to: CGPoint(x: x(depth - 1) + 9, y: mark), control: CGPoint(x: x(depth - 1), y: mark))
+                    lines.addLine(to: CGPoint(x: x(depth), y: mark))
+                } else if !first {
+                    lines.move(to: CGPoint(x: x(depth), y: 0))
+                    lines.addLine(to: CGPoint(x: x(depth), y: mark))
+                }
+                if row.continues {
+                    lines.move(to: CGPoint(x: x(depth), y: mark))
+                    lines.addLine(to: CGPoint(x: x(depth), y: size.height))
+                }
+                context.stroke(lines, with: .color(Cor.apertado), lineWidth: Tela.rastro.traco)
+                guard !current else { return }
+                let side = Tela.rastro.ponto
+                let dot = SwiftUI.Path(
+                    ellipseIn: CGRect(x: x(depth) - side / 2, y: mark - side / 2, width: side, height: side))
+                context.fill(dot, with: .color(search ? Cor.foco : Cor.superficie))
+                context.stroke(dot, with: .color(Cor.foco), lineWidth: Tela.rastro.traco)
+            }
+            if current {
+                Snail(side: 18).offset(x: CGFloat(depth) * Tela.rastro.coluna + Self.middle - 9, y: mark - 9)
+            }
+        }
+        .frame(width: CGFloat(depth) * Tela.rastro.coluna + 2 * Self.middle + 2, height: height)
+        .accessibilityHidden(true)
     }
 }
 

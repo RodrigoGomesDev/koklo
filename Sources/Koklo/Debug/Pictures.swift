@@ -109,6 +109,27 @@
                 }
             }
 
+            // Searches of the day, for the trail of the new tab page, and pages set aside for later.
+            for (query, url, title, minutesAgo, earliest) in [
+                ("como guardar banana", "https://www.tudogostoso.com.br/banana", "Banana vai na geladeira?", 95.0, 0.75),
+                ("clima hoje", "https://g1.globo.com/tempo", "O tempo hoje", 40.0, 0.85),
+            ] {
+                let start = max(
+                    day.addingTimeInterval(now.timeIntervalSince(day) * earliest),
+                    now.addingTimeInterval(-minutesAgo * 60))
+                let tab = UUID()
+                let search = try? store.addVisit(
+                    tab: tab, url: SearchEngine.google.url(for: query), title: "", parent: nil, now: start)
+                _ = try? store.addVisit(
+                    tab: tab, url: URL(string: url)!, title: title, parent: search, now: start.addingTimeInterval(20))
+            }
+            try? store.keepForLater(
+                Self.address("https://pt.wikipedia.org/wiki/Caracol"), title: "Como os caracóis constroem a concha",
+                minutes: 6, now: now.addingTimeInterval(-7200))
+            try? store.keepForLater(
+                Self.address("https://panelinha.com.br/fermentacao"), title: "Guia de fermentação natural", minutes: 8,
+                now: now.addingTimeInterval(-3600))
+
             func ago(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
             for when in [ago(5), ago(2)] {
                 try? store.remember(
@@ -267,15 +288,23 @@
             }
             await Snapshot.wait(20) { tabs.activePage?.web.url?.scheme != "https" }
             await loaded(tabs)
+            let results = tabs.activePage?.visit
             tabs.go(travessia, arrival: .link)
             await loaded(tabs)
-            if let visit = tabs.activePage?.visit { try? browser.store.addVisitSeconds(visit, 360) }
+            if let visit = tabs.activePage?.visit {
+                try? browser.store.addVisitSeconds(visit, 360)
+                // Two ways that were left on the side.
+                _ = try? browser.store.addVisit(
+                    tab: UUID(), url: previsao, title: "Previsão para Teresópolis", parent: visit, now: Date())
+                _ = try? browser.store.addVisit(
+                    tab: UUID(), url: nuvens, title: "Um caminho entre as nuvens", parent: results, now: Date())
+            }
             tabs.go(serra, arrival: .link)
             await loaded(tabs)
             tabs.activePage?.tick(secondsToRead: 1)
             await Snapshot.wait { self.browser.store.rememberedPage(self.serra) != nil }
             browser.changed()
-            await shot("pagina-com-caminho", main)
+            await shot("pagina-com-rastro", main)
 
             tabs.openCommand("serra dos ór")
             await caretToEnd(main)
@@ -336,6 +365,7 @@
             tabs.newTab()
             tabs.panel = nil
             await shot("nova-aba", main)
+            await shot("nova-aba-estreita", main, size: CGSize(width: 900, height: 680))
             tabs.type("serra", inBar: false)
             await caretToEnd(main)
             await shot("nova-aba-digitando", main)
@@ -350,6 +380,31 @@
             await loaded(tabs)
             await shot("muitas-abas", main)
 
+            if browser.searchbr != nil {
+                let other = app.makeWindow()
+                let isle = other.model
+                isle.panel = nil
+                await Snapshot.arrange(other)
+                isle.search(.searchbr, "travessia petrópolis")
+                await Snapshot.wait(20) { isle.activePage?.web.url?.scheme == "koklo" }
+                await loaded(isle)
+                if let results = isle.activePage {
+                    isle.open(travessia, from: results, activate: false)
+                    isle.open(nuvens, from: results, activate: false)
+                }
+                await Snapshot.pause(900)
+                isle.newTab()
+                isle.go(previsao)
+                await loaded(isle)
+                isle.select(number: 2)
+                await loaded(isle)
+                await shot("ilhas", other)
+                for tab in isle.strip.tabs { isle.sleep(tab.id) }
+                await shot("abas-dormindo", other)
+                other.performClose(nil)
+                await Snapshot.pause()
+            }
+
             let secret = app.makeWindow(isPrivate: true)
             await shot("janela-privada", secret)
             secret.performClose(nil)
@@ -359,7 +414,7 @@
             let empty = app.makeWindow()
             empty.model.panel = .path
             browser.changed()
-            await shot("caminho-vazio", empty)
+            await shot("rastro-vazio", empty)
             return passed
         }
     }

@@ -165,6 +165,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func reloadPage(_ sender: Any?) { front?.reload() }
     @objc func stopPage(_ sender: Any?) { front?.stop() }
     @objc func toggleFavorite(_ sender: Any?) { front?.toggleFavorite() }
+    @objc func readLater(_ sender: Any?) {
+        if let model = front { model.keepForLater([model.strip.activeID]) }
+    }
     @objc func showPath(_ sender: Any?) { front?.toggle(.path) }
     @objc func showMemory(_ sender: Any?) { front?.toggle(.memory) }
     @objc func showAsk(_ sender: Any?) { front?.toggle(.ask) }
@@ -193,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(reloadPage), #selector(findInPage), #selector(findNext), #selector(findPrevious),
             #selector(zoomIn), #selector(zoomOut), #selector(actualSize), #selector(printPage):
             return page != nil
-        case #selector(toggleFavorite): return model?.currentURL != nil
+        case #selector(toggleFavorite), #selector(readLater): return model?.currentURL != nil
         case #selector(reopenTab): return model?.canReopen == true
         case #selector(newTab), #selector(newWindow), #selector(newPrivateWindow), #selector(closeTab),
             #selector(closeWindow):
@@ -256,7 +259,7 @@ enum MainMenu {
             menu(
                 "Visualizar",
                 [
-                    item("Caminho", #selector(AppDelegate.showPath(_:)), "1", [.command, .option]),
+                    item("Rastro", #selector(AppDelegate.showPath(_:)), "1", [.command, .option]),
                     item("Memória", #selector(AppDelegate.showMemory(_:)), "2", [.command, .option]),
                     item("Perguntar", #selector(AppDelegate.showAsk(_:)), "3", [.command, .option]),
                     item("Buscar no que Já Li", #selector(AppDelegate.searchMemory(_:)), "f", [.command, .option]),
@@ -280,6 +283,7 @@ enum MainMenu {
                     item("Avançar", #selector(AppDelegate.goForward(_:)), "]"),
                     .separator(),
                     item("Favoritar", #selector(AppDelegate.toggleFavorite(_:)), "d"),
+                    item("Deixar para Depois", #selector(AppDelegate.readLater(_:)), "d", [.command, .shift]),
                 ]))
         var windowItems: [NSMenuItem] = [
             item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
