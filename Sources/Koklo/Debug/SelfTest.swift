@@ -134,8 +134,8 @@
             let sections = model.command?.sections ?? []
             check("mostra a aba aberta ou a página lida", sections.contains { $0.rows.contains { $0.title.contains("Serra") } })
             check(
-                "oferece o buscador da web e o searchbr",
-                sections.first { $0.title == "Buscar" }?.rows.map(\.id) == ["external", "searchbr"])
+                "de fábrica só oferece o buscador da web",
+                sections.first { $0.title == "Buscar" }?.rows.map(\.id) == ["external"])
             model.command = nil
             model.type("campos de altitude", inBar: false)
             check(
@@ -150,6 +150,12 @@
             if browser.searchbr == nil {
                 print("skip o índice do searchbr não está neste Mac")
             } else {
+                browser.useOwnSearch(true)
+                model.type("campos de altitude", inBar: false)
+                check(
+                    "com a busca própria ligada, Retorno usa o searchbr",
+                    model.field.selection == "searchbr" && browser.primaryEngine == .searchbr)
+                model.field = CommandState()
                 model.search(.searchbr, "travessia petrópolis")
                 check(
                     "a busca local mostra resultados",

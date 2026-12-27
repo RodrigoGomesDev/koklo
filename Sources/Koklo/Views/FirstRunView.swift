@@ -69,7 +69,7 @@ struct FirstRunView: View {
                 .font(Fonts.font(Tela.primeiraVez.cartaoTitulo, 650))
                 .padding(.bottom, 8)
                 .accessibilityAddTraits(.isHeader)
-            Text("Escolha um buscador. O searchbr, que roda neste Mac, fica no ⌘1.")
+            Text("Escolha um buscador. Dá para trocar depois em Ajustes.")
                 .font(Fonts.font(Tela.primeiraVez.cartaoTexto, 400))
                 .foregroundStyle(Cor.apoio)
                 .fixedSize(horizontal: false, vertical: true)

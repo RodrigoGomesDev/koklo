@@ -411,7 +411,7 @@ final class BrowserModel {
             }
         state.sections = CommandList.sections(
             for: text, tabs: tabs, read: read, external: app.engine,
-            site: isPrivate ? nil : app.store.site(startingWith: text), localFirst: app.localFirst)
+            site: isPrivate ? nil : app.store.site(startingWith: text), own: app.searchesOwn)
         state.selection = CommandList.first(state.sections)
     }
 
@@ -444,11 +444,11 @@ final class BrowserModel {
         }
     }
 
-    /// Command-1 searches on this Mac, Command-2 outside.
+    /// With the hidden search on, Command-1 searches on this Mac and Command-2 outside.
     func searchNow(external: Bool, inBar: Bool) {
         let text = (inBar ? command?.text : field.text) ?? ""
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        search(external ? app.engine : .searchbr, text.trimmingCharacters(in: .whitespaces))
+        search(external || !app.searchesOwn ? app.engine : .searchbr, text.trimmingCharacters(in: .whitespaces))
     }
 
     // MARK: - Asking

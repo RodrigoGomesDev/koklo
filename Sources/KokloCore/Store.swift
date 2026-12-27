@@ -59,10 +59,10 @@ public final class Store {
         set { try? set("engine", newValue.rawValue) }
     }
 
-    /// Whether Return searches with the searchbr on this Mac instead of the web engine.
-    public var searchesLocallyFirst: Bool {
-        get { setting("local-first") == "yes" }
-        set { try? set("local-first", newValue ? "yes" : "no") }
+    /// The hidden choice to search with our own searchbr. Off until it is found.
+    public var ownSearch: Bool {
+        get { setting("own-search") == "yes" }
+        set { try? set("own-search", newValue ? "yes" : "no") }
     }
 
     /// Whether what is read gets remembered. On unless turned off.

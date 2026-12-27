@@ -52,7 +52,7 @@ final class Browser {
     private(set) var changes = 0
     private(set) var engine: SearchEngine
     private(set) var remembers: Bool
-    private(set) var localFirst: Bool
+    private(set) var ownSearch: Bool
 
     @ObservationIgnored private(set) var windows: [BrowserModel] = []
     @ObservationIgnored private var saving: Task<Void, Never>?
@@ -69,11 +69,13 @@ final class Browser {
         icons = SiteIcons(folder: folders.data.appending(path: "icons"))
         engine = store.externalEngine
         remembers = store.remembers
-        localFirst = store.searchesLocallyFirst
+        ownSearch = store.ownSearch
     }
 
+    /// The hidden search is on and its index is here.
+    var searchesOwn: Bool { ownSearch && searchbr != nil }
     /// Where Return searches.
-    var primaryEngine: SearchEngine { localFirst && searchbr != nil ? .searchbr : engine }
+    var primaryEngine: SearchEngine { searchesOwn ? .searchbr : engine }
 
     func changed() { changes += 1 }
 
@@ -82,9 +84,9 @@ final class Browser {
         self.engine = engine
     }
 
-    func searchLocallyFirst(_ on: Bool) {
-        store.searchesLocallyFirst = on
-        localFirst = on
+    func useOwnSearch(_ on: Bool) {
+        store.ownSearch = on
+        ownSearch = on
     }
 
     func remember(_ on: Bool) {

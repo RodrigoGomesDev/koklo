@@ -56,11 +56,11 @@ public enum CommandList {
         }
     }
 
-    /// `site` is a visited site whose name starts with what was typed. With `localFirst`, searchbr comes
-    /// before the web engine.
+    /// `site` is a visited site whose name starts with what was typed. With `own`, the hidden search is on:
+    /// searchbr comes first and the web engine stays on Command-2.
     public static func sections(
         for typed: String, tabs: [OpenTab], read: [Page], external: SearchEngine, site: URL? = nil,
-        localFirst: Bool = false
+        own: Bool = false
     ) -> [CommandSection] {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let meaning = Omnibox.read(text) else { return [] }
@@ -98,12 +98,14 @@ public enum CommandList {
         var searches = [
             CommandRow(
                 id: "external", icon: .symbol("magnifyingglass"), title: text, note: "no \(external.name)",
-                trailing: "⌘2", action: .search(external, text)),
-            CommandRow(
-                id: "searchbr", icon: .symbol("magnifyingglass"), title: text, note: "no searchbr",
-                trailing: "⌘1", action: .search(.searchbr, text)),
+                trailing: own ? "⌘2" : "", action: .search(external, text))
         ]
-        if localFirst { searches.reverse() }
+        if own {
+            searches.insert(
+                CommandRow(
+                    id: "searchbr", icon: .symbol("magnifyingglass"), title: text, note: "no searchbr",
+                    trailing: "⌘1", action: .search(.searchbr, text)), at: 0)
+        }
         sections.append(CommandSection(title: "Buscar", rows: searches))
 
         if case .search = meaning {

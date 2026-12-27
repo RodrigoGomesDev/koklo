@@ -17,16 +17,25 @@ private let read = [
     #expect(sections.map(\.title) == ["", "Já li", "Buscar", "Fazer"])
     #expect(sections[0].rows[0].action == .switchTo(tabID))
     #expect(sections[1].rows.map(\.title) == ["Travessia da Serra"])
-    #expect(sections[2].rows.map(\.id) == ["external", "searchbr"])
-    #expect(sections[2].rows.map(\.trailing) == ["⌘2", "⌘1"])
+    #expect(sections[2].rows.map(\.id) == ["external"])
     #expect(CommandList.first(sections) == "tab \(tabID)")
 }
 
 @Test func withoutAMatchingTabReturnSearchesTheWebEngine() {
     let sections = CommandList.sections(for: "bolo de fubá", tabs: tabs, read: read, external: .google)
     #expect(CommandList.first(sections) == "external")
-    let local = CommandList.sections(for: "bolo de fubá", tabs: [], read: [], external: .google, localFirst: true)
-    #expect(CommandList.first(local) == "searchbr")
+    let own = CommandList.sections(for: "bolo de fubá", tabs: [], read: [], external: .google, own: true)
+    #expect(CommandList.first(own) == "searchbr")
+    #expect(own[0].rows.map(\.trailing) == ["⌘1", "⌘2"])
+}
+
+@Test func fiveQuickClicksOpenTheHiddenSearch() {
+    var knock = SecretKnock()
+    let start = Date(timeIntervalSince1970: 1000)
+    let quick = (0..<5).map { knock.knock(at: start.addingTimeInterval(Double($0) * 0.2)) }
+    #expect(quick == [false, false, false, false, true])
+    let slow = (0..<6).map { knock.knock(at: start.addingTimeInterval(60 + Double($0) * 2)) }
+    #expect(!slow.contains(true))
 }
 
 @Test func aVisitedSiteFinishesTheAddress() {

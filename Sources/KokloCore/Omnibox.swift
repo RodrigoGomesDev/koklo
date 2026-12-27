@@ -100,6 +100,24 @@ public enum Omnibox {
     }
 }
 
+/// The knock that opens the hidden search: several clicks on the logo, one soon after the other.
+public struct SecretKnock: Sendable {
+    public static let knocks = 5
+    private var count = 0
+    private var last = Date.distantPast
+
+    public init() {}
+
+    /// True on the knock that completes the sequence, which then starts over.
+    public mutating func knock(at time: Date = Date()) -> Bool {
+        count = time.timeIntervalSince(last) < 1 ? count + 1 : 1
+        last = time
+        guard count == Self.knocks else { return false }
+        count = 0
+        return true
+    }
+}
+
 public enum Site {
     /// The host without "www.", which is how the Mac names a site everywhere in the app.
     public static func name(_ url: URL) -> String {

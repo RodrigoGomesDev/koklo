@@ -18,14 +18,11 @@ struct SettingsPanelView: View {
                     ForEach(SearchEngine.external, id: \.self) { engine in
                         ChoiceRow(title: engine.name, chosen: model.app.engine == engine) { model.app.use(engine) }
                     }
-                    SwitchRow(
-                        title: "Usar o searchbr no Retorno", on: model.app.localFirst,
-                        enabled: model.app.searchbr != nil
-                    ) { model.app.searchLocallyFirst(!model.app.localFirst) }
-                    note(
-                        model.app.searchbr == nil
-                            ? "O índice do searchbr não está neste Mac."
-                            : "O searchbr cobre parte da web brasileira e fica no ⌘1.")
+                    // Shown only to whoever already found it.
+                    if model.app.searchesOwn {
+                        SwitchRow(title: "Busca própria (searchbr)", on: true) { model.app.useOwnSearch(false) }
+                        note("Cobre só uma parte da web. O \(model.app.engine.name) fica no ⌘2.")
+                    }
 
                     heading("Memória")
                     SwitchRow(title: "Lembrar o que eu leio", on: model.app.remembers) {

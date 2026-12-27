@@ -3,6 +3,9 @@ import SwiftUI
 
 struct NewTabView: View {
     let model: BrowserModel
+    @Local private var knock = SecretKnock()
+    /// Said for a moment after the hidden search is turned on or off.
+    @Local private var said: String?
 
     var body: some View {
         GeometryReader { area in
@@ -11,7 +14,15 @@ struct NewTabView: View {
                     Wordmark()
                         .frame(height: Tela.novaAbaTela.logoAltura)
                         .padding(.leading, Tela.novaAbaTela.logoRecuo)
+                        .contentShape(Rectangle())
+                        .onTapGesture { knocked() }
                     search.padding(.top, Tela.novaAbaTela.buscaTopo)
+                    if let said {
+                        Text(said)
+                            .font(Tipo.detalhe.font)
+                            .foregroundStyle(Cor.apoio)
+                            .padding(.top, Tela.comando.base)
+                    }
                     if !model.field.sections.isEmpty {
                         CommandRows(model: model, state: model.field, inBar: false)
                             .padding(.top, Tela.comando.base)
@@ -30,6 +41,19 @@ struct NewTabView: View {
         .background(Cor.superficie)
     }
 
+    /// Nothing on screen says it, on purpose: five clicks on the logo switch between the web engine and
+    /// our own search.
+    private func knocked() {
+        guard model.app.searchbr != nil, knock.knock() else { return }
+        model.app.useOwnSearch(!model.app.ownSearch)
+        let text = model.app.ownSearch ? "Busca própria ligada" : "De volta ao \(model.app.engine.name)"
+        said = text
+        Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            if said == text { said = nil }
+        }
+    }
+
     private var search: some View {
         HStack(spacing: Tela.novaAbaTela.buscaVao) {
             Image(systemName: "magnifyingglass")
@@ -38,7 +62,7 @@ struct NewTabView: View {
             // The Mac paints its own gray placeholder whatever color it is given, so this one is drawn here.
             ZStack(alignment: .leading) {
                 if model.field.text.isEmpty {
-                    Text("Buscar, abrir ou lembrar")
+                    Text(model.app.searchesOwn ? "Buscar no searchbr, abrir ou lembrar" : "Buscar, abrir ou lembrar")
                         .font(Tipo.buscaNovaAba.font)
                         .foregroundStyle(Cor.apoio)
                         .allowsHitTesting(false)

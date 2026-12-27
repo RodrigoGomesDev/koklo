@@ -93,9 +93,9 @@ func downloadNamesStayInTheFolder(suggested: String, name: String) {
 @Test func theWebEngineIsGoogleUnlessChosen() throws {
     let store = try Store(path: ":memory:")
     #expect(store.externalEngine == .google)
-    #expect(!store.searchesLocallyFirst)
-    store.searchesLocallyFirst = true
-    #expect(store.searchesLocallyFirst)
+    #expect(!store.ownSearch)
+    store.ownSearch = true
+    #expect(store.ownSearch)
 }
 
 @Test func tabsAreSteppedPickedAndMoved() {

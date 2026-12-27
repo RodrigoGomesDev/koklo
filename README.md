@@ -11,8 +11,8 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 - **Memory:** finds any sentence you have read, offline, opens the page at that paragraph and says why it came
   first.
 - **One field:** address, web search, what you already read, open tabs and commands.
-- **Search:** Google, DuckDuckGo, Bing or Brave, plus [searchbr](https://github.com/RodrigoGomesDev/searchbr),
-  a search engine for the Brazilian web that runs on the Mac, one shortcut away (or on Return, if you prefer).
+- **Search:** Google out of the box, or DuckDuckGo, Bing or Brave. There is also a hidden switch to
+  [searchbr](https://github.com/RodrigoGomesDev/searchbr), our own search engine, which answers on the Mac.
 - **Ask:** the model that ships with macOS answers only from what you read, with links to where it came from.
 - **The basics:** real tabs, private windows, downloads, favorites, find in page, zoom, print, offline screen,
   tabs restored on the next start.
@@ -35,7 +35,7 @@ Web searches go to the engine you chose, as in any browser.
 | `⌘T` `⌘W` `⇧⌘T` | new tab, close tab, bring it back |
 | `⌃Tab` `⌘1` to `⌘9` | move between tabs |
 | `⌘L` | the address and command field |
-| `⌘1` `⌘2` in that field | search with searchbr or with the web engine |
+| `⌘1` `⌘2` in that field | with the hidden search on: searchbr or the web engine |
 | `⌥⌘1` `⌥⌘2` `⌥⌘3` | Path, Memory, Ask |
 | `⌥⌘F` | search what you have read |
 | `⌘F` `⌘G` `⇧⌘G` | find in the page |
@@ -74,7 +74,7 @@ scripts/            token generator and app build
 
 - The app is signed on the machine that builds it. Because of that, the key WebKit uses to guard what sites
   store is kept in a file of the app's folder rather than in the keychain.
-- searchbr covers only part of the Brazilian web.
+- searchbr's index is a hand-picked slice of the web, far smaller than a commercial engine's.
 - Becoming the default browser, signing in to services and protected video have not been checked.
 - The dark and tinted app icons need Xcode.
 

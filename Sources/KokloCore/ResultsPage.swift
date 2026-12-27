@@ -74,7 +74,7 @@ public enum ResultsPage {
         if let problem {
             body += "<p class=\"count\">\(escape(problem))</p>"
         } else if let outcome {
-            body += "<p class=\"count\">Resultados da web pública brasileira</p>"
+            body += "<p class=\"count\">Resultados da busca própria</p>"
             if outcome.results.isEmpty {
                 body += "<h2 class=\"none\">Nada com essas palavras</h2><p>Tente menos palavras, ou busque fora do searchbr.</p>"
             }
@@ -101,7 +101,7 @@ public enum ResultsPage {
             }.joined()
             side += "<section><h3>Você já leu</h3><p>Vem da sua memória, neste Mac</p>\(rows)</section>"
         }
-        side += "<a class=\"outside\" href=\"\(escape(external.url(for: query).absoluteString))\">Buscar fora do searchbr<span>⌘2</span></a>"
+        side += "<a class=\"outside\" href=\"\(escape(external.url(for: query).absoluteString))\">Buscar no \(external.name)<span>⌘2</span></a>"
 
         return """
             <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
