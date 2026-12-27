@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parque Nacional da Serra dos Órgãos</title>
+<style>
+:root { color-scheme: light dark; --page: #FFFFFF; --ink: #1D1D1F; --soft: #5F6368; --rule: #DADCE0; --link: #1F55B5; }
+@media (prefers-color-scheme: dark) {
+  :root { --page: #111A27; --ink: #ECE8E9; --soft: #A9A3A5; --rule: #46403F; --link: #9CC2FF; }
+}
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.6 -apple-system, "SF Pro Text", sans-serif; }
+main { padding: 44px 60px 48px; display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 48px; }
+main > article:only-child { grid-column: 1 / -1; }
+a { color: var(--link); }
+p { margin: 0; }
+h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; }
+h1 { margin: 0 0 6px; font-size: 36px; line-height: 1.15; }
+h2 { margin: 26px 0 8px; font-size: 25px; line-height: 1.2; }
+.lead { margin: 0 0 22px; font-size: 14px; color: var(--soft); }
+.gap { margin-bottom: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.4; margin: 0 0 16px; }
+th { text-align: left; color: var(--soft); font-weight: 500; padding: 0 12px 8px 0; }
+td { padding: 9px 12px 9px 0; border-top: 1px solid var(--rule); }
+aside { font-size: 14px; line-height: 1.45; }
+aside svg { display: block; border-radius: 6px; }
+dl { margin: 16px 0 0; display: grid; grid-template-columns: 104px 1fr; row-gap: 10px; column-gap: 12px; }
+dt { color: var(--soft); }
+dd { margin: 0; }
+@media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } aside { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<article>
+<h1>Parque Nacional da Serra dos Órgãos</h1>
+<p class="lead">Unidade de conservação no estado do Rio de Janeiro</p>
+<p>O parque protege um trecho de Mata Atlântica na Serra do Mar, entre os municípios de Teresópolis, Petrópolis, Magé e Guapimirim. Foi criado em 1939 e tem mais de 200 quilômetros de trilhas.</p>
+<h2>Travessia Petrópolis–Teresópolis</h2>
+<p class="gap">São cerca de 30 quilômetros pela parte alta da serra, quase sempre divididos em três dias. O segundo cruza os campos de altitude até a <a href="#">Pedra do Sino</a>, ponto mais alto do parque, com 2.275 metros.</p>
+<table>
+<thead><tr><th>Etapa</th><th>Saída</th><th>Chegada</th></tr></thead>
+<tbody>
+<tr><td>1º dia</td><td>Petrópolis</td><td>Castelos do Açu</td></tr>
+<tr><td>2º dia</td><td>Castelos do Açu</td><td>Pedra do Sino</td></tr>
+<tr><td>3º dia</td><td>Pedra do Sino</td><td>Teresópolis</td></tr>
+</tbody>
+</table>
+<p>O trecho entre o Açu e o Sino é o mais exigente: a trilha passa por lajes de pedra, some na neblina e pede experiência ou um guia.</p>
+<h2>Quando ir</h2>
+<p>A temporada de montanha vai do outono ao começo da primavera, quando chove menos. No verão, as pancadas da tarde deixam as lajes escorregadias.</p>
+</article>
+<aside>
+<svg role="img" aria-label="Ilustração da silhueta da Serra dos Órgãos ao amanhecer" viewBox="0 0 316 236" width="290" height="216" preserveAspectRatio="xMidYMid slice"><rect width="316" height="236" fill="#F3C98B"/><circle cx="214" cy="78" r="30" fill="#FFF1D0"/><path d="M0 150 L34 118 L58 132 L92 92 L112 104 L128 84 L146 112 L178 96 L206 128 L238 106 L272 134 L316 112 V236 H0Z" fill="#8FA7A8"/><path d="M0 184 L40 148 L62 158 L70 104 L76 74 L84 70 L90 80 L93 122 L104 150 L122 128 L134 98 L143 96 L150 132 L166 156 L190 136 L202 118 L212 122 L222 154 L260 146 L316 176 V236 H0Z" fill="#3F6B68"/><path d="M0 206 Q60 176 118 196 T230 192 T316 200 V236 H0Z" fill="#1E4341"/></svg>
+<dl>
+<dt>Criação</dt><dd>1939</dd>
+<dt>Área</dt><dd>20.024 hectares</dd>
+<dt>Ponto alto</dt><dd>Pedra do Sino, 2.275 m</dd>
+<dt>Trilhas</dt><dd>mais de 200 km</dd>
+<dt>Bioma</dt><dd>Mata Atlântica</dd>
+</dl>
+</aside>
+</main>
+</body>
+</html>

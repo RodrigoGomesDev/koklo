@@ -1,0 +1,30 @@
+{
+  "janela": { "inicial": [1440, 900] },
+  "semaforo": { "x": 13, "passo": 21 },
+  "abas": {
+    "esquerda": 14, "topo": 8, "direita": 12, "vao": 3, "recuoEsquerdo": 14, "recuoDireito": 8, "vaoInterno": 10,
+    "icone": 18, "letra": 10.5, "fechar": 24, "fecharPonto": 9, "curva": 12, "divisoriaAltura": 15
+  },
+  "botaoNovaAba": { "lado": 32, "margem": 8, "ponto": 12.5 },
+  "lateral": { "topo": 58, "base": 18, "vao": 8, "ponto": 16.5 },
+  "barra": {
+    "canto": 16, "recuo": 16, "vao": 4, "botao": 36, "ponto": 14, "campoRecuo": 18, "campoVao": 10,
+    "cadeadoPonto": 11.5, "folgaCampo": 104, "pesoResto": 400
+  },
+  "painel": {
+    "tituloTopo": 22, "tituloDireita": 14, "tituloEsquerda": 26, "tituloEspacamento": -0.21,
+    "fechar": 36, "fecharPonto": 11.5, "subtitulo": 14.5, "subtituloLado": 26, "subtituloBase": 18,
+    "listaLado": 12, "linhaVao": 14, "circulo": 28, "circuloLetra": 16, "circuloLetraPeso": 700, "circuloPonto": 11.5,
+    "secao": 14.5, "secaoPeso": 600, "secaoTopo": 28, "secaoLado": 14, "secaoBase": 6,
+    "vazioCaracol": 56, "vazioTopo": 220, "vazioVao": 20, "vazioTitulo": 18, "vazioTituloPeso": 650, "vazioTituloBase": 6, "vazioTexto": 15.5, "vazioEntrelinha": 4,
+    "cantoSolto": 20, "sombraX": 18, "sombraRaio": 25, "sombraOpacidade": 0.16
+  },
+  "novaAbaTela": {
+    "largura": 680, "margem": 24, "topo": 74, "logoAltura": 104, "logoRecuo": 22,
+    "buscaTopo": 46, "buscaRecuo": 26, "buscaVao": 16, "buscaPonto": 17,
+    "sombraY": 10, "sombraRaio": 17, "sombraOpacidade": 0.09,
+    "sitesTopo": 52, "siteVao": 12, "siteLetra": 21, "siteLetraPeso": 600, "siteNome": 14.5,
+    "continuarTopo": 56, "continuarLado": 26, "continuarTitulo": 15, "continuarTituloBase": 8,
+    "continuarLinha": 44, "continuarTexto": 16, "continuarPaginas": 14.5
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "cores": {
+    "claro": {
+      "faixa": "#E0E1DD",
+      "superficie": "#F6F6F4",
+      "pagina": "#FFFFFF",
+      "cartao": "#FFFFFF",
+      "campo": "#E8E9E6",
+      "selecao": "#DEE4EA",
+      "aoPassar": "#EAEDEF",
+      "apertado": "#CCD4DD",
+      "marcaTexto": "#CBD6E2",
+      "circuloSite": "#CCD4DD",
+      "divisoria": "#C3C8CC",
+      "texto": "#0D1B2A",
+      "apoio": "#415A77",
+      "ativo": "#1B263B",
+      "ativoAoPassar": "#415A77",
+      "sobreAtivo": "#E0E1DD",
+      "foco": "#778DA9"
+    },
+    "escuro": {
+      "faixa": "#0D1B2A",
+      "superficie": "#1B263B",
+      "pagina": "#111A27",
+      "cartao": "#25334B",
+      "campo": "#121F31",
+      "selecao": "#2C3B54",
+      "aoPassar": "#243148",
+      "apertado": "#3A4C68",
+      "marcaTexto": "#3F5778",
+      "circuloSite": "#3A4C68",
+      "divisoria": "#33435C",
+      "texto": "#E0E1DD",
+      "apoio": "#AEBAC8",
+      "ativo": "#778DA9",
+      "ativoAoPassar": "#93A6BF",
+      "sobreAtivo": "#0D1B2A",
+      "foco": "#778DA9"
+    }
+  },
+  "texto": {
+    "familia": "Hanken Grotesk",
+    "tituloPainel": [
+      21,
+      650
+    ],
+    "buscaNovaAba": [
+      20,
+      400
+    ],
+    "endereco": [
+      15.5,
+      550
+    ],
+    "itemAtual": [
+      15,
+      600
+    ],
+    "item": [
+      15,
+      500
+    ],
+    "abaAtiva": [
+      14,
+      600
+    ],
+    "abaParada": [
+      14,
+      450
+    ],
+    "detalhe": [
+      14,
+      400
+    ]
+  },
+  "medidas": {
+    "faixaAbas": 46,
+    "aba": {
+      "largura": 236,
+      "larguraMinima": 120,
+      "altura": 38,
+      "canto": 13
+    },
+    "barraEndereco": 56,
+    "campo": {
+      "larguraMaxima": 760,
+      "altura": 38,
+      "canto": 19
+    },
+    "barraLateral": 76,
+    "botaoRedondo": 46,
+    "iconeLateral": 20,
+    "iconeBarra": 17,
+    "painel": 324,
+    "painelMemoria": 420,
+    "linha": {
+      "altura": 60,
+      "canto": 16,
+      "recuo": 14
+    },
+    "cartao": {
+      "canto": 20,
+      "recuo": 18
+    },
+    "buscaNovaAba": {
+      "largura": 680,
+      "altura": 64,
+      "canto": 32
+    },
+    "circuloSite": 58,
+    "cantoPaginaComPainel": 16,
+    "botaoCheio": 44,
+    "focoAnel": 3,
+    "focoFolga": 2,
+    "janelaMinima": [
+      900,
+      600
+    ],
+    "painelFlutuaAbaixoDe": 1100
+  },
+  "movimento": {
+    "enrolar": {
+      "ms": 620,
+      "curva": [
+        0.4,
+        0,
+        0.2,
+        1
+      ]
+    },
+    "avancarCaminho": {
+      "atraso": 140,
+      "ms": 420,
+      "curva": [
+        0.3,
+        1.25,
+        0.4,
+        1
+      ]
+    },
+    "chegarPagina": {
+      "atraso": 540,
+      "sobePx": 12,
+      "ms": 420,
+      "aparecerMs": 280,
+      "curva": [
+        0.3,
+        0.9,
+        0.3,
+        1
+      ]
+    },
+    "painel": 240,
+    "barraDeComando": 180,
+    "abaNova": 200,
+    "porQueAqui": 220
+  },
+  "opacidadeDesligado": 0.4
+}
