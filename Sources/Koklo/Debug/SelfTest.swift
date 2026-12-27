@@ -278,31 +278,29 @@
 
         // MARK: - Keys, sent to our own window
 
+        /// Goes the way a real key goes (the focused field, then the menus, then the window), without needing
+        /// the app to be the one in front.
         private func press(
             _ window: NSWindow, _ characters: String, _ keyCode: UInt16, _ modifiers: NSEvent.ModifierFlags = []
         ) async {
-            for type in [NSEvent.EventType.keyDown, .keyUp] {
-                if let event = NSEvent.keyEvent(
-                    with: type, location: .zero, modifierFlags: modifiers,
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                    characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
-                    keyCode: keyCode)
-                {
-                    NSApp.postEvent(event, atStart: false)
-                }
+            if let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode)
+            {
+                let taken =
+                    modifiers.contains(.command)
+                    && (window.performKeyEquivalent(with: event)
+                        || NSApp.mainMenu?.performKeyEquivalent(with: event) == true)
+                if !taken { window.sendEvent(event) }
             }
             await Snapshot.pause()
         }
 
         private func keys(_ window: BrowserWindow) async {
             print("# teclado")
-            NSApp.activate()
             window.makeKeyAndOrderFront(nil)
             await Snapshot.pause()
-            guard window.isKeyWindow else {
-                print("skip a janela não está ativa (tela travada?)")
-                return
-            }
             let model = window.model
             let before = model.strip.tabs.count
             await press(window, "t", 17, .command)

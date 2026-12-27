@@ -117,9 +117,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     /// The window the menus act on.
-    var front: BrowserModel? {
-        (NSApp.keyWindow as? BrowserWindow ?? NSApp.mainWindow as? BrowserWindow)?.model
+    var frontWindow: BrowserWindow? {
+        if let window = NSApp.keyWindow as? BrowserWindow ?? NSApp.mainWindow as? BrowserWindow { return window }
+        #if DEBUG
+            // The self test runs without being the active app, when no window is key.
+            if Snapshot.requested { return windows.last }
+        #endif
+        return nil
     }
+
+    var front: BrowserModel? { frontWindow?.model }
 
     private func open(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
@@ -143,11 +150,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// Command-W closes the tab; on the only tab it closes the window, as other browsers do.
     @objc func closeTab(_ sender: Any?) {
-        guard let window = NSApp.keyWindow as? BrowserWindow else {
-            NSApp.keyWindow?.performClose(sender)
-            return
+        if let key = NSApp.keyWindow, !(key is BrowserWindow) {
+            key.performClose(sender)
+        } else if let model = front {
+            model.close(model.strip.activeID)
         }
-        window.model.close(window.model.strip.activeID)
     }
 
     @objc func closeWindow(_ sender: Any?) { NSApp.keyWindow?.performClose(sender) }
