@@ -180,6 +180,9 @@ final class TabPage: NSObject {
         return web.value(forKey: key) as? Bool
     }
 
+    /// Something is going on in it that should not be cut short.
+    var busy: Bool { keptAwake || typed || audible == true }
+
     /// The web process holding this page, while macOS still says which.
     var processID: Int? {
         let key = "_webProcessIdentifier"

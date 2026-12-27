@@ -62,6 +62,7 @@
                 previsao: note("Previsão para Teresópolis", ["Manhã de neblina, tarde com pancadas de chuva."]),
                 polvilho: note("Polvilho azedo ou doce", ["O azedo cresce mais e dá casca; o doce deixa macio."]),
                 nuvens: note("Um caminho entre as nuvens na Serra dos Órgãos", nuvensText),
+                itatiaia: note("Parque Nacional do Itatiaia", ["Na parte alta ficam os campos de altitude."]),
             ]
         }
 
@@ -160,6 +161,30 @@
                 if let id = try? store.addDownload(name: name, path: file.path, url: previsao, now: when) {
                     try? store.finishDownload(id, bytes: Int64(size))
                 }
+            }
+        }
+
+        /// What someone keeps in the sidebar after a while.
+        private func keep() {
+            let store = browser.store
+            for (url, title) in [
+                ("https://mail.google.com/", "E-mail"), ("https://calendar.google.com/", "Agenda"),
+                ("https://github.com/", "GitHub"), ("https://youtube.com/", "YouTube"),
+            ] {
+                _ = try? store.addPin(Self.address(url), title: title, space: nil)
+            }
+            _ = try? store.addPin(Self.address("https://portal.inmet.gov.br/"), title: "Previsão do tempo", space: 1)
+            if let folder = try? store.addPin(nil, title: "Receitas", space: 1) {
+                for (url, title) in [
+                    ("https://panelinha.com.br/rabanada", "Rabanada de forno"),
+                    ("https://panelinha.com.br/receita/bolo-de-fuba", "Bolo de fubá"),
+                ] {
+                    _ = try? store.addPin(Self.address(url), title: title, space: 1, folder: folder.id)
+                }
+            }
+            if let trip = try? store.addSpace(name: "Viagem", symbol: "airplane") {
+                _ = try? store.addPin(itatiaia, title: "Itatiaia", space: trip.id)
+                _ = try? store.addPin(travessia, title: "Roteiro da travessia", space: trip.id)
             }
         }
 
@@ -273,6 +298,7 @@
             await shot("primeira-vez", window)
             browser.welcome()
             seed()
+            keep()
             window.performClose(nil)
 
             let main = app.makeWindow(tabs: guideTabs)
@@ -372,13 +398,44 @@
             tabs.field = CommandState()
 
             // One at a time, as keys arrive: the views only redraw between one and the next.
-            for _ in 0..<9 {
-                tabs.newTab()
-                await Snapshot.pause(60)
+            tabs.field = CommandState()
+            for url in [polvilho, nuvens, itatiaia, previsao, travessia, polvilho, nuvens, itatiaia, previsao] {
+                tabs.openInNewTab(url)
+                await Snapshot.pause(150)
             }
-            tabs.select(number: 1)
+            if let first = tabs.today.first { tabs.select(first.id) }
             await loaded(tabs)
             await shot("muitas-abas", main)
+
+            tabs.summon()
+            tabs.type("serra", inBar: true)
+            await caretToEnd(main)
+            await shot("nova-aba-pela-barra", main)
+            tabs.command = nil
+
+            if let other = tabs.today.dropFirst().first {
+                tabs.openBeside(other.id)
+                await loaded(tabs)
+                await shot("tela-dividida", main)
+                tabs.endSplit()
+            }
+
+            tabs.toggleSidebar()
+            await shot("barra-escondida", main)
+            tabs.toggleSidebar()
+
+            tabs.clearToday()
+            tabs.toggle(.archive)
+            await shot("arquivadas", main)
+            tabs.toggle(.archive)
+
+            if let trip = tabs.spaces.last {
+                tabs.show(space: trip.id)
+                if let pin = tabs.pins.first { tabs.open(pin) }
+                await loaded(tabs)
+                await shot("outro-espaco", main)
+                tabs.show(space: 1)
+            }
 
             if browser.searchbr != nil {
                 let other = app.makeWindow()
@@ -393,10 +450,9 @@
                     isle.open(nuvens, from: results, activate: false)
                 }
                 await Snapshot.pause(900)
-                isle.newTab()
-                isle.go(previsao)
+                isle.openInNewTab(previsao)
                 await loaded(isle)
-                isle.select(number: 2)
+                if isle.today.count > 1 { isle.select(isle.today[1].id) }
                 await loaded(isle)
                 await shot("ilhas", other)
                 for tab in isle.strip.tabs { isle.sleep(tab.id) }
@@ -410,6 +466,9 @@
             secret.performClose(nil)
 
             try? browser.store.forgetEverything()
+            // And someone who has not kept anything yet.
+            try? browser.store.db.run("DELETE FROM pins")
+            try? browser.store.db.run("DELETE FROM spaces WHERE id != 1")
             main.performClose(nil)
             let empty = app.makeWindow()
             empty.model.panel = .path

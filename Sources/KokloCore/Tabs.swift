@@ -9,15 +9,24 @@ public struct BrowserTab: Identifiable, Equatable, Sendable {
     public var letter: String
     /// The tab this one was opened from.
     public var opener: UUID?
+    /// The pin it is showing, when it was opened from the sidebar.
+    public var pin: Int64?
+    /// The name given to it by hand.
+    public var name: String?
+    /// When it was last on screen.
+    public var seen = Date()
 
-    public init(id: UUID = UUID(), title: String, url: URL?, letter: String = "") {
+    public init(id: UUID = UUID(), title: String, url: URL?, letter: String = "", pin: Int64? = nil) {
         self.id = id
         self.title = title
         self.url = url
         self.letter = letter
+        self.pin = pin
     }
 
     public var isNew: Bool { url == nil }
+    /// What it is called on screen.
+    public var label: String { name ?? title }
 
     public static func blank() -> BrowserTab { BrowserTab(title: "Nova aba", url: nil) }
 }
@@ -26,14 +35,48 @@ public struct BrowserTab: Identifiable, Equatable, Sendable {
 public struct TabStrip: Equatable, Sendable {
     public private(set) var tabs: [BrowserTab]
     public private(set) var activeID: BrowserTab.ID
+    /// Two tabs shown side by side, left first; empty when there is no split.
+    public private(set) var pair: [BrowserTab.ID] = []
 
-    public init(_ tabs: [BrowserTab], active: BrowserTab.ID? = nil) {
+    public init(_ tabs: [BrowserTab], active: BrowserTab.ID? = nil, pair: [BrowserTab.ID] = []) {
         let tabs = tabs.isEmpty ? [.blank()] : tabs
         self.tabs = tabs
         self.activeID = tabs.first { $0.id == active }?.id ?? tabs[0].id
+        if pair.count == 2, pair.allSatisfy({ id in tabs.contains { $0.id == id } }) { self.pair = pair }
     }
 
     public var active: BrowserTab { tabs.first { $0.id == activeID } ?? tabs[0] }
+
+    /// The tabs on screen: the pair while one of them is active, or just the active one.
+    public var visible: [BrowserTab.ID] { pair.contains(activeID) ? pair : [activeID] }
+
+    /// Shows `id` beside the active tab.
+    public mutating func split(with id: BrowserTab.ID) {
+        guard id != activeID, self[id] != nil, !active.isNew, self[id]?.isNew == false else { return }
+        pair = [activeID, id]
+    }
+
+    public mutating func unsplit() { pair = [] }
+
+    /// Adds a tab at the end without leaving the active one, unless asked to.
+    public mutating func add(_ tab: BrowserTab, activate: Bool) {
+        tabs.append(tab)
+        if activate { activeID = tab.id }
+    }
+
+    /// Puts a tab before another one, or at the end.
+    public mutating func move(_ id: BrowserTab.ID, before target: BrowserTab.ID?) {
+        guard id != target, let from = tabs.firstIndex(where: { $0.id == id }) else { return }
+        let tab = tabs.remove(at: from)
+        let to = target.flatMap { target in tabs.firstIndex { $0.id == target } } ?? tabs.count
+        tabs.insert(tab, at: to)
+    }
+
+    /// Lets go of blank tabs nobody is looking at.
+    public mutating func dropBlanks() {
+        guard tabs.count > 1 else { return }
+        tabs.removeAll { $0.isNew && $0.id != activeID }
+    }
 
     public mutating func select(_ id: BrowserTab.ID) {
         if tabs.contains(where: { $0.id == id }) { activeID = id }
@@ -87,6 +130,11 @@ public struct TabStrip: Equatable, Sendable {
     @discardableResult
     public mutating func close(_ id: BrowserTab.ID) -> Bool {
         guard let index = tabs.firstIndex(where: { $0.id == id }) else { return true }
+        // Closing half of a split leaves the other half on screen.
+        if pair.contains(id) {
+            if activeID == id, let other = pair.first(where: { $0 != id }) { activeID = other }
+            pair = []
+        }
         tabs.remove(at: index)
         if tabs.isEmpty {
             tabs = [.blank()]

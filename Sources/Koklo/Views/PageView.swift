@@ -1,22 +1,31 @@
 import SwiftUI
 import WebKit
 
-/// The page area: the tab's own web view, with the top left corner rounded while a panel is open.
+/// The page area: the tab's own web view, with rounded corners.
 struct PageView: NSViewRepresentable {
     let page: TabPage
-    let rounded: Bool
-    /// Changes when a new page arrives in the tab on screen.
+    /// Changes when a new page arrives in this tab.
     let arrivals: Int
+    /// The side of a split that has the keyboard's attention.
+    var marked = false
+    /// Said when the mouse goes down on a side of a split.
+    var pressed: (() -> Void)?
 
     final class Container: NSView {
         private weak var web: WKWebView?
+        var shown: UUID?
         var arrivals = 0
+        var marked = false {
+            didSet { paint() }
+        }
+        var pressed: (() -> Void)?
 
         init() {
             super.init(frame: .zero)
             wantsLayer = true
             layer?.masksToBounds = true
-            layer?.maskedCorners = [.layerMinXMaxYCorner]  // top left
+            layer?.cornerRadius = Tela.lado.canto
+            paint()
         }
 
         @available(*, unavailable)
@@ -25,6 +34,20 @@ struct PageView: NSViewRepresentable {
         override func layout() {
             super.layout()
             web?.frame = bounds
+        }
+
+        override func viewDidChangeEffectiveAppearance() {
+            super.viewDidChangeEffectiveAppearance()
+            paint()
+        }
+
+        /// Layers keep plain colors, so they are made again when the Mac changes between light and dark.
+        private func paint() {
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                layer?.backgroundColor = NSColor(Cor.pagina).cgColor
+                layer?.borderColor = NSColor(marked ? Cor.apoio : Cor.divisoria.opacity(0.7)).cgColor
+            }
+            layer?.borderWidth = marked ? 2 : 1
         }
 
         func show(_ view: WKWebView) {
@@ -60,17 +83,16 @@ struct PageView: NSViewRepresentable {
         }
     }
 
-    func makeNSView(context: Context) -> Container {
-        let view = Container()
-        view.arrivals = arrivals
-        view.layer?.backgroundColor = NSColor(Cor.pagina).cgColor
-        return view
-    }
+    func makeNSView(context: Context) -> Container { Container() }
 
     func updateNSView(_ view: Container, context: Context) {
-        view.layer?.cornerRadius = rounded ? Medida.cantoPaginaComPainel : 0
+        view.pressed = pressed
+        view.marked = marked
         view.show(page.web)
-        if view.arrivals != arrivals {
+        if view.shown != page.id {
+            view.shown = page.id
+            view.arrivals = arrivals
+        } else if view.arrivals != arrivals {
             view.arrivals = arrivals
             if !context.environment.accessibilityReduceMotion { view.rise() }
         }

@@ -76,21 +76,7 @@
   },
   "medidas": {
     "faixaAbas": 46,
-    "aba": {
-      "largura": 236,
-      "larguraMinima": 120,
-      "altura": 38,
-      "canto": 13
-    },
-    "barraEndereco": 56,
-    "campo": {
-      "larguraMaxima": 760,
-      "altura": 38,
-      "canto": 19
-    },
-    "barraLateral": 76,
-    "botaoRedondo": 46,
-    "iconeLateral": 20,
+    "barraLateral": 248,
     "iconeBarra": 17,
     "painel": 324,
     "painelMemoria": 420,

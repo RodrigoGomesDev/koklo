@@ -13,6 +13,8 @@ struct CommandField: NSViewRepresentable {
     var submit: (_ command: Bool) -> Void = { _ in }
     var cancel: () -> Void = {}
     var shortcut: (Int) -> Void = { _ in }
+    /// The cursor left the field.
+    var ended: () -> Void = {}
 
     final class Field: NSTextField {
         var keys: ((NSEvent) -> Bool)?
@@ -51,6 +53,8 @@ struct CommandField: NSViewRepresentable {
             guard let field = notification.object as? NSTextField else { return }
             parent.change(field.stringValue)
         }
+
+        func controlTextDidEndEditing(_ notification: Notification) { parent.ended() }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             switch selector {

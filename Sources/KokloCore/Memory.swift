@@ -240,6 +240,9 @@ extension Store {
             try db.run(
                 "DELETE FROM visits WHERE url = ? OR substr(url, 1, length(?) + 1) = ? || '#'",
                 [.text(key), .text(key), .text(key)])
+            try db.run(
+                "DELETE FROM archive WHERE url = ? OR substr(url, 1, length(?) + 1) = ? || '#'",
+                [.text(key), .text(key), .text(key)])
         }
     }
 
@@ -249,13 +252,16 @@ extension Store {
             "SELECT id FROM pages WHERE site = ? OR site LIKE '%.' || ?", [.text(site), .text(site)]
         ) { $0.int(0) }
         let visits = try db.query("SELECT id, url FROM visits") { ($0.int(0), $0.string(1)) }
+        let put = try db.query("SELECT id, url FROM archive") { ($0.int(0), $0.string(1)) }
         try db.transaction {
             try forgetPages(ids)
-            for (id, url) in visits {
-                guard let url = URL(string: url) else { continue }
-                let name = Site.name(url)
-                if name == site || name.hasSuffix("." + site) {
-                    try db.run("DELETE FROM visits WHERE id = ?", [.int(id)])
+            for (table, rows) in [("visits", visits), ("archive", put)] {
+                for (id, url) in rows {
+                    guard let url = URL(string: url) else { continue }
+                    let name = Site.name(url)
+                    if name == site || name.hasSuffix("." + site) {
+                        try db.run("DELETE FROM \(table) WHERE id = ?", [.int(id)])
+                    }
                 }
             }
         }
@@ -276,16 +282,19 @@ extension Store {
             }
             try forgetPages(gone)
             try db.run("DELETE FROM visits WHERE at >= ? AND at < ?", [.date(start), .date(end)])
+            try db.run("DELETE FROM archive WHERE at >= ? AND at < ?", [.date(start), .date(end)])
         }
     }
 
-    /// Everything that was read and every way walked. Favorites and settings stay.
+    /// Everything that was read, every way walked and every tab put away. What was kept by hand and the
+    /// settings stay.
     public func forgetEverything() throws {
         try db.transaction {
             try db.run("DELETE FROM paragraphs")
             try db.run("DELETE FROM reads")
             try db.run("DELETE FROM pages")
             try db.run("DELETE FROM visits")
+            try db.run("DELETE FROM archive")
         }
         try db.execute("VACUUM")
     }

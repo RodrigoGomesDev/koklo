@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// One window: no system title bar, our tab strip on top, and the real window buttons centered on it.
+/// One window: no system title bar, our sidebar, and the real window buttons at its top.
 final class BrowserWindow: NSWindow, NSWindowDelegate {
     let model: BrowserModel
     var closed: ((BrowserWindow) -> Void)?
@@ -38,13 +38,14 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         keepsAnySize ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 
-    /// Centers the close, minimize and zoom buttons on the tab strip.
+    /// Centers the close, minimize and zoom buttons on the top of the sidebar, and puts them away with it.
     func placeTrafficLights() {
         let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap(
             standardWindowButton)
-        guard buttons.count == 3, !styleMask.contains(.fullScreen),
-            let container = buttons[0].superview?.superview
-        else { return }
+        guard buttons.count == 3 else { return }
+        let fullScreen = styleMask.contains(.fullScreen)
+        buttons.forEach { $0.isHidden = !model.sidebarShows && !fullScreen }
+        guard !fullScreen, let container = buttons[0].superview?.superview else { return }
         let strip = Medida.faixaAbas
         var bar = container.frame
         bar.size.height = strip
@@ -57,6 +58,42 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
                     x: Tela.semaforo.x + CGFloat(index) * Tela.semaforo.passo,
                     y: ((strip - button.frame.height) / 2).rounded()))
         }
+    }
+
+    /// How far two fingers have gone sideways over the sidebar, and whether that already changed the space.
+    private var swipe: CGFloat = 0
+    private var swiped = false
+
+    /// Two things the views cannot hear for themselves: a swipe over the sidebar, which changes the space, and a
+    /// click on a page, which in a split makes that side the active one.
+    override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .scrollWheel where event.hasPreciseScrollingDeltas && model.sidebarShows:
+            if event.phase == .began {
+                swipe = 0
+                swiped = false
+            }
+            if event.locationInWindow.x < Tela.lado.largura, !swiped,
+                abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) * 1.5
+            {
+                swipe += event.scrollingDeltaX
+                if abs(swipe) > Tela.lado.arrasto {
+                    swiped = true
+                    model.stepSpace(swipe < 0 ? 1 : -1)
+                }
+            }
+        case .leftMouseDown:
+            var view = contentView?.hitTest(event.locationInWindow)
+            while let found = view {
+                if let page = found as? PageView.Container {
+                    page.pressed?()
+                    break
+                }
+                view = found.superview
+            }
+        default: break
+        }
+        super.sendEvent(event)
     }
 
     func windowDidResize(_ notification: Notification) { placeTrafficLights() }

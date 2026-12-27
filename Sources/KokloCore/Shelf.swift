@@ -46,27 +46,36 @@ extension Store {
         try db.run("DELETE FROM later WHERE url = ?", [.text(url.absoluteString)])
     }
 
-    public func pin(_ url: URL, now: Date = Date()) throws {
-        try db.run("INSERT OR IGNORE INTO pinned(url, at) VALUES(?, ?)", [.text(url.absoluteString), .date(now)])
+    /// Puts a site among the tiles, once.
+    public func pin(_ url: URL) throws {
+        if !pinned().contains(url) { try addPin(url, title: "", space: nil) }
     }
 
     public func unpin(_ url: URL) throws {
-        try db.run("DELETE FROM pinned WHERE url = ?", [.text(url.absoluteString)])
+        try db.run("DELETE FROM pins WHERE space IS NULL AND url = ?", [.text(url.absoluteString)])
     }
 
+    /// The addresses of the tiles, in order.
     public func pinned() -> [URL] {
-        (try? db.query("SELECT url FROM pinned ORDER BY at, url") { URL(string: $0.string(0)) })?.compactMap { $0 }
-            ?? []
+        pins(in: nil).compactMap(\.url)
     }
 
-    /// The sites of the new tab page: the ones added by hand, then the most opened, `limit` in all.
-    public func homeSites(limit: Int = 6, now: Date = Date()) -> [(name: String, url: URL, pinned: Bool)] {
-        let mine = pinned().map { (name: PathText.siteName(Site.name($0)), url: $0, pinned: true) }
+    /// The sites of the new tab page: the most opened, `limit` in all. With `kept`, the tiles come first;
+    /// without it they are left out, because the sidebar already shows them.
+    public func homeSites(
+        limit: Int = 6, kept: Bool = true, now: Date = Date()
+    ) -> [(name: String, url: URL, pinned: Bool)] {
+        let mine = pins(in: nil).compactMap { pin in
+            pin.url.map {
+                (name: pin.title.isEmpty ? PathText.siteName(Site.name($0)) : pin.title, url: $0, pinned: true)
+            }
+        }
         let taken = Set(mine.map { Site.name($0.url) })
+        let shown = kept ? mine : []
         let often = topSites(limit: limit + mine.count, now: now)
             .filter { !taken.contains(Site.name($0.url)) }
-            .prefix(max(0, limit - mine.count))
+            .prefix(max(0, limit - shown.count))
             .map { (name: $0.name, url: $0.url, pinned: false) }
-        return mine + often
+        return shown + often
     }
 }

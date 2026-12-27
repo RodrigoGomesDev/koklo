@@ -160,6 +160,7 @@ final class Browser {
         // Sleeping tabs goes on while another app is in front: that is when the memory is wanted.
         ticks += 1
         if ticks % 10 == 0 { Task { await sleepIdle() } }
+        if ticks % 60 == 0 { windows.forEach { $0.archiveExpired() } }
         guard NSApp.isActive else { return }
         for model in windows where model.isFront {
             model.activePage?.tick(secondsToRead: secondsToRead)

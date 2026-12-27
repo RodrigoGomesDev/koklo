@@ -5,7 +5,7 @@ import SwiftUI
 import WebKit
 
 enum Panel: String {
-    case path, memory, ask, favorites, downloads, settings
+    case path, memory, ask, favorites, downloads, archive, settings
 
     /// The memory needs room for the sentences it finds.
     var width: CGFloat { self == .memory ? Medida.painelMemoria : Medida.painel }
@@ -17,6 +17,7 @@ enum Panel: String {
         case .ask: "Perguntar"
         case .favorites: "Favoritos"
         case .downloads: "Baixados"
+        case .archive: "Arquivadas"
         case .settings: "Ajustes"
         }
     }
@@ -27,29 +28,48 @@ struct CommandState: Equatable {
     var text = ""
     var sections: [CommandSection] = []
     var selection: String?
+    /// What is chosen opens in a tab of its own.
+    var opensNew = false
+    /// And that tab goes beside the one on screen.
+    var beside = false
 }
 
-/// One window: its tabs, what is open beside the page and what is being typed.
+/// What is having its name typed in the sidebar.
+enum Renaming: Equatable {
+    case tab(UUID), pin(Int64), space(Int64)
+}
+
+/// One window: its spaces and their tabs, what is open beside the page and what is being typed.
 @MainActor @Observable
 final class BrowserModel {
     @ObservationIgnored let app: Browser
     let isPrivate: Bool
-    private(set) var strip: TabStrip
-    var panel: Panel? = .path
+    /// The tabs of each space. Only the current one is on screen.
+    private var strips: [Int64: TabStrip]
+    private(set) var space: Int64
+    /// Which way the last change of space went, for the sideways movement.
+    private(set) var spaceStep = 1
+    var panel: Panel?
     /// nil while the command bar is closed.
     var command: CommandState?
     /// What is typed in the new tab field, and what it suggests.
     var field = CommandState()
+    /// Bumped to put the cursor in that field.
+    private(set) var fieldFocus = 0
+    var renaming: Renaming?
     var memoryQuery = ""
     /// The memory card showing "Por que aqui?".
     var explained: Int64?
     var questions: [Question] = []
     var draftQuestion = ""
-    /// Counts pages arriving in the active tab, for the arrival movement.
-    private(set) var arrivals = 0
+    /// Counts the pages that arrived in each tab on screen, for the arrival movement.
+    private(set) var arrivals: [UUID: Int] = [:]
+    /// The sidebar was put away; the mouse at the left edge brings it back for a moment.
+    private(set) var sidebarHidden = false
+    var peeking = false
     /// Bumped to put the cursor in the memory search.
     var memoryFocus = 0
-    /// Counts web views made and let go, so the tab strip notices.
+    /// Counts web views made and let go, so the sidebar notices.
     private var loaded = 0
     /// Tabs that gave their memory back. What they had waits in `waiting`.
     private(set) var asleep: [UUID: Nap] = [:]
@@ -86,24 +106,69 @@ final class BrowserModel {
         var answer: Asking.Answer?
     }
 
+    /// The saved tabs come with the space that was showing first.
     init(app: Browser, isPrivate: Bool, tabs saved: [Store.SavedTab] = []) {
         self.app = app
         self.isPrivate = isPrivate
-        var tabs: [BrowserTab] = []
-        var active: UUID?
+        let known = isPrivate ? [] : app.store.spaces().map(\.id)
+        let first = known.first ?? 0
+        var tabs: [Int64: [BrowserTab]] = [:]
+        var active: [Int64: UUID] = [:]
+        var pairs: [Int64: [UUID]] = [:]
         var states: [UUID: Data] = [:]
+        var showing: Int64?
         for kept in saved {
-            let tab = BrowserTab(title: kept.title, url: kept.url, letter: kept.letter)
-            tabs.append(tab)
-            if kept.active { active = tab.id }
+            let home = known.contains(kept.space) ? kept.space : first
+            var tab = BrowserTab(title: kept.title, url: kept.url, letter: kept.letter, pin: kept.pin)
+            tab.name = kept.name
+            tab.seen = kept.seen ?? Date()
+            tabs[home, default: []].append(tab)
+            if kept.active { active[home] = tab.id }
+            if kept.beside { pairs[home, default: []].append(tab.id) }
             states[tab.id] = kept.state
+            showing = showing ?? home
         }
-        strip = TabStrip(tabs, active: active)
+        let current = showing ?? first
+        var strips: [Int64: TabStrip] = [:]
+        for (home, list) in tabs { strips[home] = TabStrip(list, active: active[home], pair: pairs[home] ?? []) }
+        if strips[current] == nil { strips[current] = TabStrip([]) }
+        self.strips = strips
+        space = current
         waiting = states
-        if isPrivate { panel = nil }
+        sidebarHidden = app.store.setting("sidebar") == "hidden"
+    }
+
+    var sidebarShows: Bool { !sidebarHidden || peeking }
+
+    func toggleSidebar() {
+        animate(.snappy(duration: 0.26)) {
+            sidebarHidden.toggle()
+            peeking = false
+        }
+        try? app.store.set("sidebar", sidebarHidden ? "hidden" : "shown")
     }
 
     var isFront: Bool { window?.isKeyWindow == true }
+
+    // MARK: - The strip on screen
+
+    var strip: TabStrip { strips[space] ?? TabStrip([]) }
+
+    private func edit(_ home: Int64? = nil, _ change: (inout TabStrip) -> Void) {
+        let key = home ?? space
+        var strip = strips[key] ?? TabStrip([])
+        change(&strip)
+        strips[key] = strip
+    }
+
+    private func home(of id: UUID) -> Int64? { strips.first { $0.value[id] != nil }?.key }
+
+    /// A tab of any space.
+    func tab(_ id: UUID) -> BrowserTab? { home(of: id).flatMap { strips[$0]?[id] } }
+
+    private func update(_ id: UUID, _ change: (inout BrowserTab) -> Void) {
+        if let home = home(of: id) { edit(home) { $0.update(id, change) } }
+    }
 
     // MARK: - Pages
 
@@ -114,13 +179,14 @@ final class BrowserModel {
         return tab.isNew ? nil : pages[tab.id]
     }
 
-    /// Web views are made when their tab is first shown. Called after every change of the active tab, never
+    /// Web views are made when their tab is first shown. Called after every change of what is on screen, never
     /// while the window is being drawn.
     func showActive() {
-        let tab = strip.active
-        guard !tab.isNew, pages[tab.id] == nil, let url = tab.url else { return }
-        let page = makePage(tab.id, opener: asleep.removeValue(forKey: tab.id)?.visit)
-        page.restore(state: waiting.removeValue(forKey: tab.id), address: url)
+        for id in strip.visible {
+            guard let tab = strip[id], !tab.isNew, pages[id] == nil, let url = tab.url else { continue }
+            let page = makePage(id, opener: asleep.removeValue(forKey: id)?.visit)
+            page.restore(state: waiting.removeValue(forKey: id), address: url)
+        }
     }
 
     private func makePage(_ id: UUID, configuration: WKWebViewConfiguration? = nil, opener: Int64? = nil) -> TabPage {
@@ -130,9 +196,15 @@ final class BrowserModel {
         return page
     }
 
+    private func drop(_ id: UUID) {
+        pages.removeValue(forKey: id)?.shutDown()
+        waiting[id] = nil
+        asleep[id] = nil
+    }
+
     func tabChanged(_ page: TabPage) {
         guard pages[page.id] === page, let url = page.failure?.address ?? page.url else { return }
-        strip.update(page.id) { tab in
+        update(page.id) { tab in
             // Keep the old title while the next page has none of its own yet.
             let title = page.failure?.title ?? page.title
             let own = page.failure != nil || page.web.title?.isEmpty == false || SearchEngine.search(in: url) != nil
@@ -145,53 +217,102 @@ final class BrowserModel {
     }
 
     func arrived(_ page: TabPage) {
-        if page.id == strip.activeID { arrivals += 1 }
+        if strip.visible.contains(page.id) { arrivals[page.id, default: 0] += 1 }
     }
 
     // MARK: - Tabs
 
+    /// What is on screen was just looked at.
+    func touch() {
+        let now = Date()
+        for id in strip.visible {
+            pages[id]?.seen = now
+            update(id) { $0.seen = now }
+        }
+    }
+
     func select(_ id: UUID) {
-        activePage?.seen = Date()
+        guard let home = home(of: id) else { return }
+        if home != space { show(space: home) }
+        touch()
         command = nil
         field = CommandState()
-        strip.select(id)
+        edit {
+            $0.select(id)
+            $0.dropBlanks()
+        }
+        touch()
         showActive()
         app.scheduleSave()
     }
 
+    /// A blank tab, showing the new tab page.
     func newTab() {
         command = nil
         field = CommandState()
-        animate(.easeOut(duration: Movimento.abaNova)) { strip.open() }
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            edit {
+                if !$0.active.isNew { $0.open() }
+            }
+        }
+        fieldFocus += 1
         app.scheduleSave()
     }
 
-    /// False when it was the only tab, so the window should close.
+    /// Command-T: the bar comes up and what is chosen gets a tab of its own.
+    func summon(beside: Bool = false) {
+        if strip.active.isNew {
+            fieldFocus += 1
+            return
+        }
+        command = CommandState(opensNew: true, beside: beside)
+    }
+
+    /// Closes a tab. A pinned one stays in the sidebar. Closing a lone blank tab closes the window.
     @discardableResult
     func close(_ id: UUID) -> Bool {
-        guard let tab = strip[id] else { return true }
-        if tab.url != nil {
-            closed.append(savedTab(tab, active: true))
+        guard let home = home(of: id), let strip = strips[home], let tab = strip[id] else { return true }
+        if tab.isNew && strip.tabs.count == 1 {
+            window?.performClose(nil)
+            return false
+        }
+        if tab.url != nil && tab.pin == nil {
+            closed.append(savedTab(tab, in: home))
             if closed.count > 25 { closed.removeFirst() }
         }
-        var kept = true
-        animate(.easeOut(duration: Movimento.abaNova)) { kept = strip.close(id) }
-        pages.removeValue(forKey: id)?.shutDown()
-        waiting[id] = nil
-        asleep[id] = nil
+        let paired = strip.pair.contains(id)
+        let wasActive = strip.activeID == id
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            edit(home) { strip in
+                strip.close(id)
+                // Back to the one looked at last.
+                if wasActive, !paired,
+                    let last = strip.tabs.filter({ !$0.isNew }).max(by: { $0.seen < $1.seen })
+                {
+                    strip.select(last.id)
+                }
+            }
+        }
+        drop(id)
         showActive()
         app.scheduleSave()
-        if !kept { window?.performClose(nil) }
-        return kept
+        return true
     }
 
     var canReopen: Bool { !closed.isEmpty }
 
     func reopen() {
         guard let kept = closed.popLast() else { return }
-        let tab = BrowserTab(title: kept.title, url: kept.url, letter: kept.letter)
-        animate(.easeOut(duration: Movimento.abaNova)) { strip.open(tab) }
+        if kept.space != space, strips[kept.space] != nil { show(space: kept.space) }
+        var tab = BrowserTab(title: kept.title, url: kept.url, letter: kept.letter)
+        tab.name = kept.name
         waiting[tab.id] = kept.state
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            edit {
+                $0.add(tab, activate: true)
+                $0.dropBlanks()
+            }
+        }
         showActive()
         app.scheduleSave()
     }
@@ -199,37 +320,355 @@ final class BrowserModel {
     /// A tab opened by a page, next to it.
     func open(_ url: URL, from opener: TabPage, activate: Bool) {
         let tab = BrowserTab(title: Site.name(url), url: url, letter: Site.letter(url))
-        animate(.easeOut(duration: Movimento.abaNova)) { strip.open(tab, from: opener.id, activate: activate) }
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            edit(home(of: opener.id)) { $0.open(tab, from: opener.id, activate: activate) }
+        }
         let page = makePage(tab.id, opener: opener.visit)
         page.load(url, arrival: .link)
+        app.scheduleSave()
     }
 
     /// The web view WebKit asks for when a page opens a window.
     func openChild(of opener: TabPage, configuration: WKWebViewConfiguration, byScript: Bool) -> WKWebView {
         let tab = BrowserTab(title: "Carregando", url: URL(string: "about:blank"))
-        animate(.easeOut(duration: Movimento.abaNova)) { strip.open(tab, from: opener.id, activate: true) }
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            edit(home(of: opener.id)) { $0.open(tab, from: opener.id, activate: true) }
+        }
         let page = makePage(tab.id, configuration: configuration, opener: opener.visit)
         page.arrival = .link
         if byScript { page.openedBy = opener.id }
         return page.web
     }
 
+    // MARK: - The order of the sidebar
+
+    var tiles: [Pin] {
+        _ = app.changes
+        return isPrivate ? [] : app.store.pins(in: nil)
+    }
+
+    var pins: [Pin] {
+        _ = app.changes
+        return isPrivate ? [] : app.store.pins(in: space)
+    }
+
+    /// The tabs of today's list: not the ones opened from a pin, nor the blank one.
+    var today: [BrowserTab] { strip.tabs.filter { $0.pin == nil && !$0.isNew } }
+
+    /// The tab of this space that shows a pin, when it is open.
+    func tab(showing pin: Int64) -> BrowserTab? { strip.tabs.first { $0.pin == pin } }
+
+    private enum Entry {
+        case pin(Pin), tab(UUID)
+    }
+
+    /// From the top of the sidebar to the bottom.
+    private var entries: [Entry] {
+        (tiles + pins).filter { !$0.isFolder }.map(Entry.pin) + today.map { .tab($0.id) }
+    }
+
+    /// The next open tab (1) or the one before (-1).
     func step(_ delta: Int) {
-        var next = strip
-        next.step(delta)
-        select(next.activeID)
+        let open = entries.compactMap { entry -> UUID? in
+            switch entry {
+            case .pin(let pin): tab(showing: pin.id)?.id
+            case .tab(let id): id
+            }
+        }
+        guard !open.isEmpty else { return }
+        let now = open.firstIndex(of: strip.activeID) ?? (delta > 0 ? -1 : 0)
+        select(open[((now + delta) % open.count + open.count) % open.count])
     }
 
+    /// Command-1 to Command-8 pick by place in the sidebar; Command-9 picks the last one.
     func select(number: Int) {
-        var next = strip
-        next.select(number: number)
-        select(next.activeID)
+        let entries = entries
+        let index = number == 9 ? entries.count - 1 : number - 1
+        guard entries.indices.contains(index) else { return }
+        switch entries[index] {
+        case .pin(let pin): open(pin)
+        case .tab(let id): select(id)
+        }
     }
 
-    /// Dragging one tab over another swaps their places.
-    func move(_ id: UUID, to target: UUID) {
-        animate(.easeOut(duration: Movimento.abaNova)) { strip.move(id, to: target) }
+    /// Dragging a tab of today's list to another place in it, or a pinned one back into it.
+    func move(_ id: UUID, before target: UUID?) {
+        guard let tab = strip[id] else { return }
+        if let pin = tab.pin { unpin(pin) }
+        animate(.easeOut(duration: Movimento.abaNova)) { edit { $0.move(id, before: target) } }
         app.scheduleSave()
+    }
+
+    /// A tab goes to another space, which stays out of sight.
+    func send(_ id: UUID, to other: Int64) {
+        guard let from = home(of: id), from != other, let tab = strips[from]?[id],
+            app.store.spaces().contains(where: { $0.id == other })
+        else { return }
+        if let pin = tab.pin {
+            move(pin: pin, to: other)
+            return
+        }
+        var moved = tab
+        moved.opener = nil
+        animate(.easeOut(duration: Movimento.abaNova)) { edit(from) { _ = $0.close(id) } }
+        if strips[other] == nil { strips[other] = TabStrip([]) }
+        edit(other) {
+            $0.add(moved, activate: true)
+            $0.dropBlanks()
+        }
+        showActive()
+        app.scheduleSave()
+    }
+
+    // MARK: - Pinned
+
+    func open(_ pin: Pin) {
+        if pin.isFolder {
+            try? app.store.setFolder(pin.id, open: !pin.open)
+            animate(.easeOut(duration: Movimento.abaNova)) { app.changed() }
+            return
+        }
+        guard let url = pin.url else { return }
+        if let tab = tab(showing: pin.id) {
+            select(tab.id)
+            return
+        }
+        touch()
+        command = nil
+        let title = pin.title.isEmpty ? PathText.siteName(Site.name(url)) : pin.title
+        let tab = BrowserTab(title: title, url: url, letter: Site.letter(url), pin: pin.id)
+        edit {
+            $0.add(tab, activate: true)
+            $0.dropBlanks()
+        }
+        showActive()
+        app.scheduleSave()
+    }
+
+    /// Back to the address that was pinned.
+    func goHome(_ pin: Pin) {
+        open(pin)
+        if let url = pin.url, strip.active.url != url { go(url) }
+    }
+
+    /// Keeps a tab in the sidebar: among a space's pins, in a folder, or with no space, among the tiles.
+    func keep(_ id: UUID, in home: Int64?, folder: Int64? = nil, before: Int64? = nil) {
+        guard !isPrivate, let tab = tab(id), let url = tab.url, ["http", "https"].contains(url.scheme ?? "") else {
+            return
+        }
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            if let pin = tab.pin {
+                try? app.store.movePin(pin, space: home, folder: folder, before: before)
+            } else if let made = try? app.store.addPin(
+                url, title: tab.label, space: home, folder: folder, before: before)
+            {
+                update(id) {
+                    $0.pin = made.id
+                    $0.name = nil
+                }
+            }
+            app.changed()
+        }
+        app.scheduleSave()
+    }
+
+    func move(pin: Int64, to home: Int64?, folder: Int64? = nil, before: Int64? = nil) {
+        guard pin != before else { return }
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            try? app.store.movePin(pin, space: home, folder: folder, before: before)
+            app.windows.forEach { $0.follow(pin, to: home) }
+            app.changed()
+        }
+        app.scheduleSave()
+    }
+
+    /// The tabs showing a pin go where it went. Tiles are in every space, so theirs stay.
+    private func follow(_ pin: Int64, to home: Int64?) {
+        guard let home else { return }
+        for (from, strip) in strips where from != home {
+            for tab in strip.tabs where tab.pin == pin {
+                edit(from) { _ = $0.close(tab.id) }
+                if strips[home] == nil { strips[home] = TabStrip([]) }
+                edit(home) {
+                    $0.add(tab, activate: false)
+                    $0.dropBlanks()
+                }
+            }
+        }
+        showActive()
+    }
+
+    /// Takes a pin out of the sidebar. Its tab, where open, goes back to today's list.
+    func unpin(_ pin: Int64) {
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            try? app.store.removePin(pin)
+            app.windows.forEach { $0.release(pin) }
+            app.changed()
+        }
+        app.scheduleSave()
+    }
+
+    private func release(_ pin: Int64) {
+        for (home, strip) in strips {
+            for tab in strip.tabs where tab.pin == pin { edit(home) { $0.update(tab.id) { $0.pin = nil } } }
+        }
+    }
+
+    /// A pinned page dragged down among today's tabs.
+    func unpin(_ pin: Int64, before target: UUID?) {
+        guard let kept = app.store.keptPin(pin), let url = kept.url else { return }
+        if let tab = tab(showing: pin) {
+            move(tab.id, before: target)
+        } else {
+            var tab = BrowserTab(title: kept.title, url: url, letter: Site.letter(url))
+            tab.seen = Date()
+            edit {
+                $0.add(tab, activate: false)
+                $0.move(tab.id, before: target)
+            }
+            unpin(pin)
+        }
+    }
+
+    func addFolder() {
+        guard !isPrivate, let folder = try? app.store.addPin(nil, title: "Nova pasta", space: space) else { return }
+        app.changed()
+        renaming = .pin(folder.id)
+    }
+
+    func rename(_ what: Renaming, to typed: String) {
+        let name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        renaming = nil
+        switch what {
+        case .tab(let id):
+            update(id) { $0.name = name.isEmpty ? nil : name }
+            app.scheduleSave()
+        case .pin(let id):
+            guard !name.isEmpty else { return }
+            try? app.store.renamePin(id, name)
+        case .space(let id):
+            guard !name.isEmpty, var space = app.store.spaces().first(where: { $0.id == id }) else { return }
+            space.name = name
+            try? app.store.updateSpace(space)
+        }
+        app.changed()
+    }
+
+    // MARK: - Spaces
+
+    var spaces: [Space] {
+        _ = app.changes
+        return isPrivate ? [] : app.store.spaces()
+    }
+
+    func show(space id: Int64) {
+        guard !isPrivate, id != space else { return }
+        let order = app.store.spaces().map(\.id)
+        guard let to = order.firstIndex(of: id) else { return }
+        touch()
+        command = nil
+        field = CommandState()
+        renaming = nil
+        spaceStep = to > (order.firstIndex(of: space) ?? 0) ? 1 : -1
+        if strips[id] == nil { strips[id] = TabStrip([]) }
+        animate(.snappy(duration: 0.28)) { space = id }
+        touch()
+        showActive()
+        app.scheduleSave()
+    }
+
+    func stepSpace(_ delta: Int) {
+        let order = spaces.map(\.id)
+        guard let now = order.firstIndex(of: space), order.indices.contains(now + delta) else { return }
+        show(space: order[now + delta])
+    }
+
+    func addSpace() {
+        guard !isPrivate else { return }
+        let used = Set(spaces.map(\.symbol))
+        let symbol = Space.symbols.first { !used.contains($0) } ?? Space.symbols[0]
+        guard let made = try? app.store.addSpace(name: "Novo espaço", symbol: symbol) else { return }
+        app.changed()
+        show(space: made.id)
+        renaming = .space(made.id)
+    }
+
+    func wear(_ symbol: String, space id: Int64) {
+        guard var space = app.store.spaces().first(where: { $0.id == id }) else { return }
+        space.symbol = symbol
+        try? app.store.updateSpace(space)
+        app.changed()
+    }
+
+    func removeSpace(_ id: Int64) {
+        let others = app.store.spaces().filter { $0.id != id }
+        guard let other = others.first else { return }
+        app.windows.forEach { $0.leave(space: id, for: other.id) }
+        try? app.store.removeSpace(id)
+        app.changed()
+        app.scheduleSave()
+    }
+
+    private func leave(space id: Int64, for other: Int64) {
+        if space == id { show(space: other) }
+        strips[id]?.tabs.forEach { drop($0.id) }
+        strips[id] = nil
+    }
+
+    // MARK: - Side by side
+
+    func openBeside(_ id: UUID) {
+        guard home(of: id) == space else { return }
+        animate(.snappy(duration: 0.28)) { edit { $0.split(with: id) } }
+        touch()
+        showActive()
+        app.scheduleSave()
+    }
+
+    func endSplit() {
+        animate(.snappy(duration: 0.28)) { edit { $0.unsplit() } }
+        app.scheduleSave()
+    }
+
+    // MARK: - Put away
+
+    private func putAway(_ id: UUID) {
+        guard let home = home(of: id), let tab = strips[home]?[id], tab.pin == nil else { return }
+        // A site that is not to be remembered is not put away either: it is just closed.
+        if !isPrivate, let url = tab.url, ["http", "https"].contains(url.scheme ?? ""), !app.store.isExcluded(url) {
+            try? app.store.archive(url, title: tab.label, space: home)
+        }
+        edit(home) { $0.close(id) }
+        drop(id)
+    }
+
+    /// "Limpar": everything in today's list goes to the archive.
+    func clearToday() {
+        let ids = today.map(\.id)
+        guard !ids.isEmpty else { return }
+        animate(.snappy(duration: 0.28)) { ids.forEach(putAway) }
+        showActive()
+        app.changed()
+        app.scheduleSave()
+    }
+
+    /// Puts away what was left alone too long, in every space. A tab that is busy waits.
+    func archiveExpired(now: Date = Date()) {
+        let hours = app.store.archiveHours
+        guard !isPrivate, hours > 0 else { return }
+        let old = strips.values.flatMap { Archiving.expired($0, after: TimeInterval(hours) * 3600, now: now) }
+            .filter { pages[$0]?.busy != true }
+        guard !old.isEmpty else { return }
+        animate(.snappy(duration: 0.28)) { old.forEach(putAway) }
+        app.changed()
+        app.scheduleSave()
+    }
+
+    func bringBack(_ item: Archived) {
+        if app.store.spaces().contains(where: { $0.id == item.space }) { show(space: item.space) }
+        openInNewTab(item.url)
+        try? app.store.removeArchived(item.id)
+        app.changed()
     }
 
     // MARK: - On the page
@@ -287,7 +726,7 @@ final class BrowserModel {
         command = nil
         field = CommandState()
         let id = strip.activeID
-        strip.update(id) { tab in
+        update(id) { tab in
             tab.url = url
             tab.letter = Site.letter(url)
             tab.title = SearchEngine.search(in: url)?.query ?? Site.name(url)
@@ -302,6 +741,25 @@ final class BrowserModel {
     func openInNewTab(_ url: URL) {
         newTab()
         go(url)
+    }
+
+    /// Goes where the command bar was asked to: here, to a tab of its own, or beside this one.
+    private func reach(_ url: URL, newTab wantsTab: Bool, beside: Bool) {
+        if beside && !strip.active.isNew {
+            let left = strip.activeID
+            openInNewTab(url)
+            let right = strip.activeID
+            edit {
+                $0.select(left)
+                $0.split(with: right)
+                $0.select(right)
+            }
+            showActive()
+        } else if wantsTab && !strip.active.isNew {
+            openInNewTab(url)
+        } else {
+            go(url)
+        }
     }
 
     func search(_ engine: SearchEngine, _ query: String) {
@@ -387,7 +845,7 @@ final class BrowserModel {
     /// Gives a tab's memory back to the Mac. Only its look changes, and choosing it brings the page back.
     @discardableResult
     func sleep(_ id: UUID) -> Bool {
-        guard id != strip.activeID, let page = pages[id] else { return false }
+        guard !strip.visible.contains(id), let page = pages[id] else { return false }
         waiting[id] = page.state
         asleep[id] = Nap(visit: page.visit)
         pages[id] = nil
@@ -401,11 +859,11 @@ final class BrowserModel {
 
     /// Puts to sleep every tab left alone for `idle` seconds that loses nothing by it.
     func sleepIdle(after idle: TimeInterval) async {
-        activePage?.seen = Date()
+        touch()
         // A download goes on through the page that started it.
         guard app.downloads.running.isEmpty else { return }
         for (id, page) in pages where Date().timeIntervalSince(page.seen) >= idle {
-            guard id != strip.activeID, !isTied(page), await page.whyAwake() == nil else { continue }
+            guard !strip.visible.contains(id), !isTied(page), await page.whyAwake() == nil else { continue }
             // The answer took a moment: the tab may have been chosen or closed meanwhile.
             if pages[id] === page, Date().timeIntervalSince(page.seen) >= idle { sleep(id) }
         }
@@ -413,7 +871,7 @@ final class BrowserModel {
 
     /// A window a script opened talks to the one that opened it: both stay while both are open.
     private func isTied(_ page: TabPage) -> Bool {
-        if let opener = page.openedBy, strip[opener] != nil { return true }
+        if let opener = page.openedBy, tab(opener) != nil { return true }
         return pages.values.contains { $0.openedBy == page.id }
     }
 
@@ -421,13 +879,13 @@ final class BrowserModel {
 
     /// Neighbouring tabs that grew from the same search. A private window keeps no way, so it has none.
     var islands: [Island] {
-        guard !isPrivate, strip.tabs.count > 1 else { return [] }
+        guard !isPrivate, today.count > 1 else { return [] }
         _ = app.changes
         _ = loaded
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let since = calendar.date(byAdding: .day, value: -1, to: today) ?? today
-        let tabs = strip.tabs.map { tab in
+        let midnight = calendar.startOfDay(for: Date())
+        let since = calendar.date(byAdding: .day, value: -1, to: midnight) ?? midnight
+        let tabs = today.map { tab in
             let shown = pages[tab.id]?.visit ?? asleep[tab.id]?.visit
             return (id: tab.id, visit: shown ?? tab.url.flatMap { app.store.latestVisit(of: $0, since: since) })
         }
@@ -435,13 +893,12 @@ final class BrowserModel {
     }
 
     func closeIsland(_ island: Island) {
-        if island.tabs.count >= strip.tabs.count { newTab() }
         island.tabs.forEach { close($0) }
     }
 
     /// Puts the pages of these tabs aside to read later. The tabs stay where they are.
     func keepForLater(_ ids: [UUID]) {
-        let tabs = ids.compactMap { strip[$0] }.filter { ["http", "https"].contains($0.url?.scheme ?? "") }
+        let tabs = ids.compactMap { tab($0) }.filter { ["http", "https"].contains($0.url?.scheme ?? "") }
         guard !tabs.isEmpty else { return }
         Task {
             for tab in tabs {
@@ -473,6 +930,7 @@ final class BrowserModel {
         if strip.active.isNew {
             field.text = text ?? field.text
             suggest(field.text, into: &field)
+            fieldFocus += 1
             return
         }
         var state = CommandState()
@@ -494,9 +952,9 @@ final class BrowserModel {
     }
 
     private func suggest(_ text: String, into state: inout CommandState) {
-        let tabs = strip.tabs.compactMap { tab -> CommandList.OpenTab? in
+        let tabs = strips.values.flatMap(\.tabs).compactMap { tab -> CommandList.OpenTab? in
             guard tab.id != strip.activeID, let url = tab.url else { return nil }
-            return CommandList.OpenTab(id: tab.id, url: url, title: tab.title)
+            return CommandList.OpenTab(id: tab.id, url: url, title: tab.label)
         }
         let now = Date()
         let read =
@@ -525,17 +983,22 @@ final class BrowserModel {
     /// Return on the selected row. With Command it opens in another tab.
     func choose(_ row: CommandRow? = nil, inBar: Bool, newTab wantsTab: Bool = false) {
         let state = inBar ? command ?? CommandState() : field
+        let new = wantsTab || state.opensNew
         guard let row = row ?? state.sections.flatMap(\.rows).first(where: { $0.id == state.selection }) else {
-            if !state.text.isEmpty { go(typed: state.text) }
+            switch Omnibox.read(state.text) {
+            case .address(let url): reach(url, newTab: new, beside: state.beside)
+            case .search(let query): reach(app.primaryEngine.url(for: query), newTab: new, beside: state.beside)
+            case nil: break
+            }
             return
         }
         command = nil
         field = CommandState()
         switch row.action {
-        case .open(let url): wantsTab ? openInNewTab(url) : go(url)
-        case .switchTo(let id): select(id)
-        case .search(let engine, let query):
-            wantsTab ? openInNewTab(engine.url(for: query)) : search(engine, query)
+        case .open(let url): reach(url, newTab: new, beside: state.beside)
+        // Only a tab of this space can go beside; one from another is just gone to.
+        case .switchTo(let id): state.beside && home(of: id) == space ? openBeside(id) : select(id)
+        case .search(let engine, let query): reach(engine.url(for: query), newTab: new, beside: state.beside)
         case .ask(let question):
             panel = .ask
             ask(question)
@@ -544,9 +1007,11 @@ final class BrowserModel {
 
     /// With the hidden search on, Command-1 searches on this Mac and Command-2 outside.
     func searchNow(external: Bool, inBar: Bool) {
-        let text = (inBar ? command?.text : field.text) ?? ""
-        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        search(external || !app.searchesOwn ? app.engine : .searchbr, text.trimmingCharacters(in: .whitespaces))
+        let state = inBar ? command ?? CommandState() : field
+        let text = state.text.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        let engine = external || !app.searchesOwn ? app.engine : .searchbr
+        reach(engine.url(for: text), newTab: state.opensNew, beside: state.beside)
     }
 
     // MARK: - Asking
@@ -566,14 +1031,22 @@ final class BrowserModel {
 
     // MARK: - Keeping
 
-    private func savedTab(_ tab: BrowserTab, active: Bool) -> Store.SavedTab {
+    private func savedTab(_ tab: BrowserTab, in home: Int64) -> Store.SavedTab {
         Store.SavedTab(
             url: tab.url, title: tab.title, letter: tab.letter, state: pages[tab.id]?.state ?? waiting[tab.id],
-            active: active)
+            active: tab.id == strips[home]?.activeID, space: home, pin: tab.pin, name: tab.name, seen: tab.seen,
+            beside: strips[home]?.pair.contains(tab.id) == true)
     }
 
+    /// The space on screen comes first, which is how the next launch knows it.
     func savedTabs() -> [Store.SavedTab] {
-        strip.tabs.map { savedTab($0, active: $0.id == strip.activeID) }
+        let others = strips.keys.filter { $0 != space }.sorted()
+        return ([space] + others).flatMap { home -> [Store.SavedTab] in
+            let tabs = strips[home]?.tabs ?? []
+            // A space with nothing but its blank tab has nothing to bring back.
+            if home != space && tabs.count == 1 && tabs[0].isNew { return [] }
+            return tabs.map { savedTab($0, in: home) }
+        }
     }
 
     func flush() {

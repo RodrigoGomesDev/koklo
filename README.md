@@ -3,13 +3,19 @@
 A native Mac browser, built from scratch, that remembers what you read and shows the way back to it.
 The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Portuguese.
 
-![The window with the Path panel open and two tabs of one search grouped as an island](docs/janela.png)
+![The window: a sidebar with tiles, pinned pages, a folder and today's tabs, two of them grouped as an island](docs/janela.png)
 
 ## What it does
 
+- **Sidebar:** tabs standing up. At the top, the tiles you keep in every space; under them the pinned pages and
+  folders of the space; then today's tabs. Drag to arrange, double-click to rename, `⌘S` to put it away.
+- **Spaces:** one for each part of life, with its own tabs and pins. Swipe over the sidebar to change.
+- **Split view:** two pages side by side.
+- **Archive:** a tab of today left alone for 12 hours (or a day, a week, never) is put away, and comes back
+  from "Arquivadas". What you pin stays.
 - **Path:** how you got to the page in a tab (a search, a page from its results, a link from there), drawn as a
   tree with its side ways, day by day.
-- **New tab:** the sites you pinned, today's way, the searches to pick up from yesterday and the pages left for
+- **New tab:** the sites you open most, today's way, the searches to pick up from yesterday and the pages left for
   later, with how long they take to read.
 - **Islands:** neighbouring tabs that came out of the same search are joined, to keep for later or close at once.
 - **Sleeping tabs:** a tab left alone for ten minutes, or sooner when the Mac runs short of memory, gives its
@@ -18,11 +24,12 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
   a switch in the settings and "Manter Acordada" in the tab's menu.
 - **Memory:** finds any sentence you have read, offline, opens the page at that paragraph and says why it came
   first.
-- **One field:** address, web search, what you already read, open tabs and commands.
+- **One field:** address, web search, what you already read, open tabs and commands. `⌘T` brings it up over
+  the page.
 - **Search:** Google out of the box, or DuckDuckGo, Bing or Brave. There is also a hidden switch to
   [searchbr](https://github.com/RodrigoGomesDev/searchbr), our own search engine, which answers on the Mac.
 - **Ask:** the model that ships with macOS answers only from what you read, with links to where it came from.
-- **The basics:** real tabs, private windows, downloads, favorites, find in page, zoom, print, offline screen,
+- **The basics:** private windows, downloads, favorites, find in page, zoom, print, offline screen,
   tabs restored on the next start.
 
 The engine is the WebKit that comes with macOS. Everything else is written here, with no third-party
@@ -41,7 +48,11 @@ Web searches go to the engine you chose, as in any browser.
 | Keys | |
 | --- | --- |
 | `⌘T` `⌘W` `⇧⌘T` | new tab, close tab, bring it back |
-| `⌃Tab` `⌘1` to `⌘9` | move between tabs |
+| `⌥⌘T` `⌃⌘W` | open beside this page, end the split |
+| `⌃Tab` `⌘1` to `⌘9` | move between tabs, pinned ones first |
+| `⌘S` | hide or show the sidebar |
+| `⇧⌘P` `⇧⌘K` | pin the tab, clear today's tabs |
+| `⌃1` to `⌃9`, `⌥⌘←` `⌥⌘→` | change space |
 | `⌘L` | the address and command field |
 | `⇧⌘D` | leave the page for later |
 | `⌘1` `⌘2` in that field | with the hidden search on: searchbr or the web engine |

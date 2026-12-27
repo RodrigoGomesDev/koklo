@@ -3,6 +3,37 @@
     import KokloCore
     import WebKit
 
+    /// Something being dragged over one of our windows, as AppKit would describe it.
+    @MainActor private final class Drag: NSObject, @preconcurrency NSDraggingInfo {
+        let draggingDestinationWindow: NSWindow?
+        let draggingLocation: NSPoint
+        let draggingPasteboard = NSPasteboard(name: NSPasteboard.Name("koklo-selftest"))
+
+        init(_ text: String, window: NSWindow, at point: NSPoint) {
+            draggingDestinationWindow = window
+            draggingLocation = point
+            draggingPasteboard.clearContents()
+            draggingPasteboard.setString(text, forType: .string)
+        }
+
+        var draggingSourceOperationMask: NSDragOperation { [.copy, .move, .generic] }
+        var draggedImageLocation: NSPoint { draggingLocation }
+        var draggedImage: NSImage? { nil }
+        var draggingSource: Any? { nil }
+        var draggingSequenceNumber: Int { 1 }
+        var draggingFormation: NSDraggingFormation = .default
+        var animatesToDestination = false
+        var numberOfValidItemsForDrop = 1
+        var springLoadingHighlight: NSSpringLoadingHighlight { .none }
+        func slideDraggedImage(to screenPoint: NSPoint) {}
+        func resetSpringLoading() {}
+        func enumerateDraggingItems(
+            options: NSDraggingItemEnumerationOptions, for view: NSView?, classes: [AnyClass],
+            searchOptions: [NSPasteboard.ReadingOptionKey: Any],
+            using block: (NSDraggingItem, Int, UnsafeMutablePointer<ObjCBool>) -> Void
+        ) {}
+    }
+
     /// Browses the local test site in real windows and checks what happened and what was kept.
     @MainActor final class SelfTest {
         private let app: AppDelegate
@@ -231,6 +262,7 @@
             check("fechar a janela privada não muda o que fica salvo", !browser.store.loadSession().joined().contains { $0.url?.query()?.contains("sim7741") == true })
 
             await naps(a, base)
+            await side(a, base)
 
             print("# apagar")
             check("antes de apagar, a página está lá", browser.store.rememberedPage(a) != nil)
@@ -409,6 +441,153 @@
             TabPage.simulated = [:]
         }
 
+        /// Pins, tiles, spaces, the split and the archive, in a window of their own.
+        private func side(_ a: URL, _ base: URL) async {
+            print("# barra lateral")
+            let window = app.makeWindow()
+            let model = window.model
+            await Snapshot.arrange(window)
+            let home = model.space
+            model.go(a)
+            _ = await loaded(model, "/a")
+            model.openInNewTab(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            model.openInNewTab(base.appending(path: "c"))
+            _ = await loaded(model, "/c")
+            let first = model.strip.tabs[0].id
+            let second = model.strip.tabs[1].id
+            let third = model.strip.tabs[2].id
+
+            model.keep(first, in: home)
+            check(
+                "fixar tira a aba das de hoje",
+                model.pins.map(\.url?.path) == ["/a"] && model.today.map(\.id) == [second, third])
+            model.keep(second, in: nil)
+            check("fixar no topo vale para todo espaço", model.tiles.map(\.url?.path) == ["/b"])
+            // Rows of the sidebar, counted from the top of the window with one tile and one pin in it.
+            let lists = Medida.faixaAbas + Tela.lado.campo + Tela.lado.recuo + Tela.lado.azulejo + 6
+            let pinRow = lists + 32 + Tela.lado.linha / 2
+            await Snapshot.pause(800)
+            let dropped = await drop(.tab(third), on: window, fromTop: pinRow)
+            check("uma aba solta sobre uma fixada é fixada antes dela", dropped && model.pins.map(\.url?.path) == ["/c", "/a"])
+            if let pin = model.pins.first {
+                // With two pins, "Nova aba" sits one row and the line below the first.
+                let newTabRow = pinRow + 2 * (Tela.lado.linha + 2) + 26
+                let back = await drop(.pin(pin.id), on: window, fromTop: newTabRow)
+                check(
+                    "e solta sobre as de hoje ela volta",
+                    back && model.pins.map(\.url?.path) == ["/a"] && model.today.map(\.id) == [third])
+            }
+
+            model.close(first)
+            check("fechar uma fixada deixa ela na barra", model.pins.count == 1 && model.tab(first) == nil)
+            if let pin = model.pins.first { model.open(pin) }
+            check("e um clique abre de novo", await loaded(model, "/a") && model.today.count == 1)
+
+            model.addSpace()
+            let other = model.space
+            check(
+                "um espaço novo começa vazio, com os mesmos do topo",
+                other != home && model.today.isEmpty && model.pins.isEmpty && model.tiles.count == 1)
+            model.go(base.appending(path: "c"))
+            _ = await loaded(model, "/c")
+            model.renaming = .space(other)
+            model.rename(.space(other), to: "Estudo")
+            check("o espaço ganha o nome digitado", model.spaces.last?.name == "Estudo")
+            model.show(space: home)
+            check("voltar ao primeiro traz as abas dele", model.today.map(\.id) == [third] && model.pins.count == 1)
+            model.send(third, to: other)
+            check("uma aba vai para outro espaço", model.today.isEmpty)
+            model.show(space: other)
+            check("e aparece lá", model.today.contains { $0.id == third })
+
+            model.select(third)
+            _ = await loaded(model, "/c")
+            let left = model.strip.activeID
+            model.openInNewTab(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            let right = model.strip.activeID
+            model.openBeside(left)
+            await Snapshot.pause(600)
+            check(
+                "duas abas lado a lado, as duas com a página",
+                model.strip.visible == [right, left] && model.loadedPage(left) != nil && model.loadedPage(right) != nil)
+            await browser.sleepIdle(after: 0)
+            check("nenhum lado dorme", model.asleep[left] == nil && model.asleep[right] == nil)
+            check("um clique no outro lado passa a valer nele", await click(window, on: left) && model.strip.activeID == left)
+            check("sem trocar os lados", model.strip.visible == [right, left])
+            model.endSplit()
+            check("desfazer a divisão deixa só a escolhida", model.strip.visible == [left])
+
+            model.renaming = .tab(left)
+            model.rename(.tab(left), to: "Meu nome")
+            check("uma aba aceita outro nome", model.tab(left)?.label == "Meu nome")
+
+            model.clearToday()
+            check(
+                "limpar guarda as abas de hoje em Arquivadas",
+                model.today.isEmpty && browser.store.archived().contains { $0.title == "Meu nome" })
+            if let item = browser.store.archived().first(where: { $0.title == "Meu nome" }) { model.bringBack(item) }
+            _ = await loaded(model, "/c")
+            check("e de lá elas voltam", model.today.count == 1)
+            model.openInNewTab(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            let kept = model.strip.activeID
+            model.archiveExpired(now: Date().addingTimeInterval(13 * 3600))
+            check("uma aba parada há muito vai sozinha, a da tela fica", model.today.map(\.id) == [kept])
+
+            model.toggleSidebar()
+            await Snapshot.pause(500)
+            check(
+                "esconder a barra esconde também os botões da janela",
+                model.sidebarHidden && window.standardWindowButton(.closeButton)?.isHidden == true)
+            model.toggleSidebar()
+            await Snapshot.pause(500)
+            check("e mostrar traz os dois de volta", window.standardWindowButton(.closeButton)?.isHidden == false)
+
+            model.removeSpace(other)
+            check("excluir o espaço volta ao que sobrou", model.space == home && model.spaces.count == 1)
+            model.pins.forEach { model.unpin($0.id) }
+            model.tiles.forEach { model.unpin($0.id) }
+            try? browser.store.clearArchive()
+            window.performClose(nil)
+            await Snapshot.pause()
+        }
+
+        /// Lets something go over a place of the sidebar, the way AppKit hands a drop to a view.
+        private func drop(_ item: Dragged, on window: BrowserWindow, fromTop: CGFloat) async -> Bool {
+            let point = NSPoint(x: Tela.lado.largura / 2, y: window.frame.height - fromTop)
+            func under(_ view: NSView) -> NSView? {
+                for child in view.subviews.reversed() { if let found = under(child) { return found } }
+                return !view.registeredDraggedTypes.isEmpty && view.convert(view.bounds, to: nil).contains(point)
+                    ? view : nil
+            }
+            guard let target = window.contentView.flatMap(under) else { return false }
+            let drag = Drag(item.text, window: window, at: point)
+            guard target.draggingEntered(drag) != [], target.draggingUpdated(drag) != [] else { return false }
+            await Snapshot.pause(200)
+            guard target.prepareForDragOperation(drag), target.performDragOperation(drag) else { return false }
+            target.concludeDragOperation(drag)
+            await Snapshot.pause(900)
+            return true
+        }
+
+        /// A real click in the middle of the page a tab shows.
+        private func click(_ window: BrowserWindow, on tab: UUID) async -> Bool {
+            guard let web = window.model.loadedPage(tab)?.web else { return false }
+            let point = web.convert(NSPoint(x: web.bounds.midX, y: web.bounds.midY), to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let event = NSEvent.mouseEvent(
+                    with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+                {
+                    window.sendEvent(event)
+                }
+            }
+            await Snapshot.pause(600)
+            return true
+        }
+
         private func finish() -> Bool {
             print(passed ? "\(count) verificações, tudo certo" : "houve falhas")
             return passed
@@ -442,11 +621,22 @@
             let model = window.model
             let before = model.strip.tabs.count
             await press(window, "t", 17, .command)
-            check("Command-T abre uma aba", model.strip.tabs.count == before + 1 && model.strip.active.isNew)
+            check(
+                "Command-T abre a barra para uma aba nova",
+                model.command?.opensNew == true && model.strip.tabs.count == before)
+            for (character, code) in [("o", UInt16(31)), ("i", 34)] { await press(window, character, code) }
+            check("e ela recebe o que se digita", model.command?.text == "oi")
+            await press(window, "\u{1b}", 53)
+            model.newTab()
+            await Snapshot.pause()
             for (character, code) in [("o", UInt16(31)), ("i", 34)] { await press(window, character, code) }
             check("o campo da aba nova recebe o que se digita", model.field.text == "oi")
             await press(window, "w", 13, .command)
             check("Command-W fecha a aba", model.strip.tabs.count == before)
+            await press(window, "s", 1, .command)
+            check("Command-S esconde a barra lateral", model.sidebarHidden)
+            await press(window, "s", 1, .command)
+            check("e mostra de novo", !model.sidebarHidden)
             await press(window, "l", 37, .command)
             check("Command-L abre a barra de comando", model.command != nil)
             await press(window, "\u{1b}", 53)

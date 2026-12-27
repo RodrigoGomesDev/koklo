@@ -1,23 +1,16 @@
 import KokloCore
 import SwiftUI
 
-/// The command bar, grown from the address field, with a veil over the page.
+/// The command bar, in the upper middle of the window, with a veil over the rest.
 struct CommandBarView: View {
     let model: BrowserModel
-    /// Where the address field is, in the window.
-    let field: CGRect
     let window: CGSize
 
     var body: some View {
         if let state = model.command {
-            let width = min(Tela.comando.largura, window.width - Medida.barraLateral - 2 * Tela.comando.recuo)
-            let left = max(
-                Medida.barraLateral + Tela.comando.recuo,
-                min(field.midX + Tela.comando.desvio - width / 2, window.width - width - Tela.comando.recuo))
-            ZStack(alignment: .topLeading) {
-                Cor.superficie.opacity(Tela.comando.veu)
-                    .padding(.leading, Medida.barraLateral)
-                    .padding(.top, Medida.faixaAbas + Medida.barraEndereco)
+            let width = min(Tela.comando.largura, window.width - 2 * Tela.comando.lado)
+            ZStack(alignment: .top) {
+                Color.black.opacity(Tela.comando.veu)
                     .contentShape(Rectangle())
                     .onTapGesture { model.command = nil }
                     .accessibilityLabel("Fechar a barra de comando")
@@ -53,7 +46,7 @@ struct CommandBarView: View {
                             color: .black.opacity(Tela.comando.sombraOpacidade), radius: Tela.comando.sombraRaio,
                             y: Tela.comando.sombraY)
                 }
-                .offset(x: left, y: Tela.comando.topo)
+                .offset(y: max(Medida.faixaAbas, min(Tela.comando.topo, window.height * 0.16)))
             }
         }
     }
@@ -128,7 +121,7 @@ struct CommandRows: View {
 
     private func address(_ row: CommandRow) -> URL? {
         if case .open(let url) = row.action { return url }
-        if case .switchTo(let id) = row.action { return model.strip[id]?.url }
+        if case .switchTo(let id) = row.action { return model.tab(id)?.url }
         return nil
     }
 }

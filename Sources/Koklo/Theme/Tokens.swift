@@ -55,25 +55,12 @@ nonisolated enum Tipo {
 }
 
 nonisolated enum Medida {
-    enum aba {
-        static let altura: CGFloat = 38
-        static let canto: CGFloat = 13
-        static let largura: CGFloat = 236
-        static let larguraMinima: CGFloat = 120
-    }
-    static let barraEndereco: CGFloat = 56
-    static let barraLateral: CGFloat = 76
+    static let barraLateral: CGFloat = 248
     static let botaoCheio: CGFloat = 44
-    static let botaoRedondo: CGFloat = 46
     enum buscaNovaAba {
         static let altura: CGFloat = 64
         static let canto: CGFloat = 32
         static let largura: CGFloat = 680
-    }
-    enum campo {
-        static let altura: CGFloat = 38
-        static let canto: CGFloat = 19
-        static let larguraMaxima: CGFloat = 760
     }
     static let cantoPaginaComPainel: CGFloat = 16
     enum cartao {
@@ -85,7 +72,6 @@ nonisolated enum Medida {
     static let focoAnel: CGFloat = 3
     static let focoFolga: CGFloat = 2
     static let iconeBarra: CGFloat = 17
-    static let iconeLateral: CGFloat = 20
     static let janelaMinima = CGSize(width: 900, height: 600)
     enum linha {
         static let altura: CGFloat = 60
@@ -124,20 +110,8 @@ nonisolated let opacidadeDesligado: Double = 0.4
 
 nonisolated enum Tela {
     enum abas {
-        static let curva: CGFloat = 12
-        static let direita: CGFloat = 12
-        static let divisoriaAltura: CGFloat = 15
-        static let esquerda: CGFloat = 14
         static let fechar: CGFloat = 24
         static let fecharPonto: CGFloat = 9
-        static let icone: CGFloat = 18
-        static let letra: CGFloat = 10.5
-        static let marcaPrivada: CGFloat = 90
-        static let recuoDireito: CGFloat = 8
-        static let recuoEsquerdo: CGFloat = 14
-        static let topo: CGFloat = 8
-        static let vao: CGFloat = 3
-        static let vaoInterno: CGFloat = 10
     }
     enum achar {
         static let altura: CGFloat = 40
@@ -168,21 +142,7 @@ nonisolated enum Tela {
         static let recuo: CGFloat = 14
     }
     enum barra {
-        static let botao: CGFloat = 36
-        static let cadeadoPonto: CGFloat = 11.5
-        static let campoRecuo: CGFloat = 18
-        static let campoVao: CGFloat = 10
-        static let canto: CGFloat = 16
-        static let folgaCampo: CGFloat = 104
-        static let pesoResto: CGFloat = 400
         static let ponto: CGFloat = 14
-        static let recuo: CGFloat = 16
-        static let vao: CGFloat = 4
-    }
-    enum botaoNovaAba {
-        static let lado: CGFloat = 32
-        static let margem: CGFloat = 8
-        static let ponto: CGFloat = 12.5
     }
     enum comando {
         static let base: CGFloat = 12
@@ -193,8 +153,8 @@ nonisolated enum Tela {
         static let canto: CGFloat = 25
         static let circulo: CGFloat = 24
         static let circuloLetra: CGFloat = 14
-        static let desvio: CGFloat = -30
         static let direita: CGFloat = 14
+        static let lado: CGFloat = 60
         static let largura: CGFloat = 780
         static let linha: CGFloat = 48
         static let linhaCanto: CGFloat = 16
@@ -208,21 +168,37 @@ nonisolated enum Tela {
         static let sombraRaio: CGFloat = 35
         static let sombraY: CGFloat = 24
         static let titulo: CGFloat = 15.5
-        static let topo: CGFloat = 49
-        static let veu: CGFloat = 0.55
-    }
-    enum ilha {
-        static let nome: CGFloat = 92
-        static let recuo: CGFloat = 6
+        static let topo: CGFloat = 130
+        static let veu: CGFloat = 0.32
     }
     enum janela {
         static let inicial = CGSize(width: 1440, height: 900)
     }
+    enum lado {
+        static let arrasto: CGFloat = 60
+        static let azulejo: CGFloat = 46
+        static let azulejoIcone: CGFloat = 30
+        static let azulejoVao: CGFloat = 6
+        static let botao: CGFloat = 30
+        static let campo: CGFloat = 36
+        static let canto: CGFloat = 12
+        static let deslize: CGFloat = 70
+        static let espaco: CGFloat = 28
+        static let icone: CGFloat = 18
+        static let largura: CGFloat = 248
+        static let letra: CGFloat = 10.5
+        static let linha: CGFloat = 34
+        static let linhaCanto: CGFloat = 10
+        static let margem: CGFloat = 8
+        static let painelSolto: CGFloat = 1000
+        static let ponto: CGFloat = 13
+        static let recuo: CGFloat = 10
+        static let rodape: CGFloat = 32
+        static let secao: CGFloat = 13
+        static let semaforo: CGFloat = 72
+    }
     enum lateral {
-        static let base: CGFloat = 18
         static let ponto: CGFloat = 16.5
-        static let topo: CGFloat = 58
-        static let vao: CGFloat = 8
     }
     enum memoria {
         static let campoAltura: CGFloat = 46

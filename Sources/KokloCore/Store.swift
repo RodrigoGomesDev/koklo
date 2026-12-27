@@ -22,6 +22,36 @@ public final class Store {
                     """)
             }
         }
+        if version < 3 {
+            try db.transaction {
+                try db.execute(
+                    """
+                    CREATE TABLE spaces(id INTEGER PRIMARY KEY, name TEXT NOT NULL, symbol TEXT NOT NULL,
+                        position INTEGER NOT NULL);
+                    CREATE TABLE pins(id INTEGER PRIMARY KEY, space INTEGER, folder INTEGER, url TEXT,
+                        title TEXT NOT NULL, position INTEGER NOT NULL, open INTEGER NOT NULL DEFAULT 1);
+                    INSERT INTO pins(url, title, position)
+                        SELECT url, '', row_number() OVER (ORDER BY at, url) FROM pinned;
+                    DROP TABLE pinned;
+                    CREATE TABLE archive(id INTEGER PRIMARY KEY, space INTEGER NOT NULL, url TEXT NOT NULL,
+                        title TEXT NOT NULL, at REAL NOT NULL);
+                    ALTER TABLE tabs ADD COLUMN space INTEGER NOT NULL DEFAULT 1;
+                    ALTER TABLE tabs ADD COLUMN pin INTEGER;
+                    ALTER TABLE tabs ADD COLUMN name TEXT;
+                    ALTER TABLE tabs ADD COLUMN seen REAL;
+                    ALTER TABLE tabs ADD COLUMN beside INTEGER NOT NULL DEFAULT 0;
+                    PRAGMA user_version = 3;
+                    """)
+            }
+        }
+        try addFirstSpace()
+    }
+
+    /// There is always somewhere for the tabs to be.
+    private func addFirstSpace() throws {
+        try db.run(
+            "INSERT INTO spaces(id, name, symbol, position) SELECT 1, 'Pessoal', 'house', 0 "
+                + "WHERE NOT EXISTS (SELECT 1 FROM spaces)")
     }
 
     private func createTables() throws {
@@ -99,13 +129,29 @@ public final class Store {
         /// The web view's own record of back and forward.
         public var state: Data?
         public var active: Bool
+        public var space: Int64
+        /// The pin this tab is showing, when it was opened from the sidebar.
+        public var pin: Int64?
+        /// The name given to the tab by hand.
+        public var name: String?
+        public var seen: Date?
+        /// One of the two tabs shown side by side.
+        public var beside: Bool
 
-        public init(url: URL?, title: String, letter: String, state: Data?, active: Bool) {
+        public init(
+            url: URL?, title: String, letter: String, state: Data?, active: Bool, space: Int64 = 1,
+            pin: Int64? = nil, name: String? = nil, seen: Date? = nil, beside: Bool = false
+        ) {
             self.url = url
             self.title = title
             self.letter = letter
             self.state = state
             self.active = active
+            self.space = space
+            self.pin = pin
+            self.name = name
+            self.seen = seen
+            self.beside = beside
         }
     }
 
@@ -115,10 +161,15 @@ public final class Store {
             for (window, tabs) in windows.enumerated() {
                 for (position, tab) in tabs.enumerated() {
                     try db.run(
-                        "INSERT INTO tabs(win, position, url, title, letter, state, active) VALUES(?, ?, ?, ?, ?, ?, ?)",
+                        """
+                        INSERT INTO tabs(win, position, url, title, letter, state, active, space, pin, name, seen, beside)
+                        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
                         [
                             .int(Int64(window)), .int(Int64(position)), .optional(tab.url?.absoluteString),
                             .text(tab.title), .text(tab.letter), .optional(tab.state), .int(tab.active ? 1 : 0),
+                            .int(tab.space), .optional(tab.pin), .optional(tab.name),
+                            tab.seen.map(Database.Value.date) ?? .null, .int(tab.beside ? 1 : 0),
                         ])
                 }
             }
@@ -127,12 +178,17 @@ public final class Store {
 
     public func loadSession() -> [[SavedTab]] {
         let rows =
-            (try? db.query("SELECT win, url, title, letter, state, active FROM tabs ORDER BY win, position") { row in
+            (try? db.query(
+                "SELECT win, url, title, letter, state, active, space, pin, name, seen, beside FROM tabs "
+                    + "ORDER BY win, position"
+            ) { row in
                 (
                     window: row.int(0),
                     tab: SavedTab(
                         url: row.optionalString(1).flatMap(URL.init(string:)), title: row.string(2),
-                        letter: row.string(3), state: row.data(4), active: row.int(5) != 0))
+                        letter: row.string(3), state: row.data(4), active: row.int(5) != 0, space: row.int(6),
+                        pin: row.isNull(7) ? nil : row.int(7), name: row.optionalString(8),
+                        seen: row.isNull(9) ? nil : row.date(9), beside: row.int(10) != 0))
             }) ?? []
         return Dictionary(grouping: rows, by: \.window).sorted { $0.key < $1.key }.map { $0.value.map(\.tab) }
     }

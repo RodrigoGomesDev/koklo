@@ -98,10 +98,12 @@ private func emptyStore() throws -> Store {
     for address in ["https://github.com/a", "https://github.com/b", "https://g1.globo.com/c"] {
         try store.addVisit(tab: tab, url: URL(string: address)!, title: "", parent: nil, now: start)
     }
-    try store.pin(URL(string: "https://youtube.com/")!, now: start)
+    try store.pin(URL(string: "https://youtube.com/")!)
     let sites = store.homeSites(now: start.addingTimeInterval(10))
     #expect(sites.map(\.name) == ["YouTube", "GitHub", "g1"])
     #expect(sites.map(\.pinned) == [true, false, false])
+    // With the sidebar on screen the tiles are already there.
+    #expect(store.homeSites(kept: false, now: start.addingTimeInterval(10)).map(\.name) == ["GitHub", "g1"])
 }
 
 @Test(arguments: [(0, 1), (200, 1), (201, 2), (1500, 8)])

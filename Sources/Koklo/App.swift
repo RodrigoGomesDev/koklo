@@ -83,6 +83,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         } else {
             saved.forEach { makeWindow(tabs: $0) }
         }
+        // What was left open and untouched since long ago goes away before it is seen.
+        browser.windows.forEach { $0.archiveExpired() }
     }
 
     @discardableResult
@@ -142,8 +144,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: - Menu actions
 
     @objc func newTab(_ sender: Any?) {
-        if let model = front { model.newTab() } else { makeWindow() }
+        if let model = front { model.summon() } else { makeWindow() }
     }
+
+    @objc func newTabBeside(_ sender: Any?) { front?.summon(beside: true) }
+    @objc func endSplit(_ sender: Any?) { front?.endSplit() }
+    @objc func toggleSidebar(_ sender: Any?) { front?.toggleSidebar() }
+    @objc func pinTab(_ sender: Any?) {
+        if let model = front { model.keep(model.strip.activeID, in: model.space) }
+    }
+    @objc func clearToday(_ sender: Any?) { front?.clearToday() }
+    @objc func nextSpace(_ sender: Any?) { front?.stepSpace(1) }
+    @objc func previousSpace(_ sender: Any?) { front?.stepSpace(-1) }
+    @objc func newSpace(_ sender: Any?) { front?.addSpace() }
+    @objc func pickSpace(_ sender: NSMenuItem) {
+        guard let spaces = front?.spaces, spaces.indices.contains(sender.tag) else { return }
+        front?.show(space: spaces[sender.tag].id)
+    }
+    @objc func showArchive(_ sender: Any?) { front?.toggle(.archive) }
 
     @objc func newWindow(_ sender: Any?) { makeWindow() }
     @objc func newPrivateWindow(_ sender: Any?) { makeWindow(isPrivate: true) }
@@ -197,6 +215,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             #selector(zoomIn), #selector(zoomOut), #selector(actualSize), #selector(printPage):
             return page != nil
         case #selector(toggleFavorite), #selector(readLater): return model?.currentURL != nil
+        case #selector(pinTab): return model?.currentURL != nil && model?.isPrivate == false
+        case #selector(endSplit): return model?.strip.pair.isEmpty == false
+        case #selector(newTabBeside): return model?.strip.active.isNew == false
+        case #selector(newSpace), #selector(clearToday): return model?.isPrivate == false
+        case #selector(nextSpace), #selector(previousSpace), #selector(pickSpace):
+            return (model?.spaces.count ?? 0) > 1
         case #selector(reopenTab): return model?.canReopen == true
         case #selector(newTab), #selector(newWindow), #selector(newPrivateWindow), #selector(closeTab),
             #selector(closeWindow):
@@ -229,6 +253,7 @@ enum MainMenu {
                 "Arquivo",
                 [
                     item("Nova Aba", #selector(AppDelegate.newTab(_:)), "t"),
+                    item("Nova Aba ao Lado", #selector(AppDelegate.newTabBeside(_:)), "t", [.command, .option]),
                     item("Nova Janela", #selector(AppDelegate.newWindow(_:)), "n"),
                     item("Nova Janela Privada", #selector(AppDelegate.newPrivateWindow(_:)), "n", [.command, .shift]),
                     item("Reabrir Última Aba", #selector(AppDelegate.reopenTab(_:)), "t", [.command, .shift]),
@@ -265,6 +290,10 @@ enum MainMenu {
                     item("Buscar no que Já Li", #selector(AppDelegate.searchMemory(_:)), "f", [.command, .option]),
                     item("Favoritos", #selector(AppDelegate.showFavorites(_:))),
                     item("Baixados", #selector(AppDelegate.showDownloads(_:)), "l", [.command, .option]),
+                    item("Arquivadas", #selector(AppDelegate.showArchive(_:))),
+                    .separator(),
+                    item("Barra Lateral", #selector(AppDelegate.toggleSidebar(_:)), "s"),
+                    item("Desfazer a Divisão", #selector(AppDelegate.endSplit(_:)), "w", [.command, .control]),
                     .separator(),
                     item("Recarregar", #selector(AppDelegate.reloadPage(_:)), "r"),
                     item("Parar", #selector(AppDelegate.stopPage(_:)), "."),
@@ -285,6 +314,22 @@ enum MainMenu {
                     item("Favoritar", #selector(AppDelegate.toggleFavorite(_:)), "d"),
                     item("Deixar para Depois", #selector(AppDelegate.readLater(_:)), "d", [.command, .shift]),
                 ]))
+        let arrow = { (key: Int) in String(UnicodeScalar(key).map(Character.init) ?? " ") }
+        var spaceItems: [NSMenuItem] = [
+            item("Novo Espaço", #selector(AppDelegate.newSpace(_:))),
+            item("Próximo Espaço", #selector(AppDelegate.nextSpace(_:)), arrow(NSRightArrowFunctionKey), [.command, .option]),
+            item("Espaço Anterior", #selector(AppDelegate.previousSpace(_:)), arrow(NSLeftArrowFunctionKey), [.command, .option]),
+            .separator(),
+            item("Fixar Aba", #selector(AppDelegate.pinTab(_:)), "p", [.command, .shift]),
+            item("Limpar as Abas de Hoje", #selector(AppDelegate.clearToday(_:)), "k", [.command, .shift]),
+            .separator(),
+        ]
+        for number in 1...9 {
+            let pick = item("Espaço \(number)", #selector(AppDelegate.pickSpace(_:)), "\(number)", [.control])
+            pick.tag = number - 1
+            spaceItems.append(pick)
+        }
+        bar.addItem(menu("Espaços", spaceItems))
         var windowItems: [NSMenuItem] = [
             item("Minimizar", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:))),

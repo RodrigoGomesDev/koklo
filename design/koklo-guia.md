@@ -48,14 +48,15 @@ Hanken Grotesk, licença OFL, pesos de 400 a 650. Menus do Mac: fonte do sistema
 
 ## Medidas (px)
 
-- Faixa das abas: 46 de altura. Aba: 236 × 38, canto superior 13.
-- Barra de endereço: 56 de altura. Campo: 760 × 38, canto 19.
-- Barra lateral: 76 de largura. Botão redondo de 46, ícone de 20.
+- Barra lateral: 248 de largura, com os botões da janela no alto. Linha de aba: 34, canto 10.
+- Fixado no topo: azulejo de 46, até quatro por linha.
+- Página: cartão com canto 12, a 8 da borda. Em tela dividida, dois cartões, o ativo com traço.
+- Item escolhido na barra lateral: Seleção no escuro, Cartão no claro.
 - Painel: 324 (Caminho, Perguntar) ou 420 (Memória).
 - Linha de lista: 60 de altura, canto 16, recuo de 14.
 - Cartão da memória: canto 20, recuo de 18.
 - Busca da nova aba: 680 × 64, canto 32.
-- Círculo de site: 58. Página: canto superior esquerdo de 16 quando há painel aberto.
+- Círculo de site: 58.
 
 ## Movimento: abrir um link
 
@@ -69,8 +70,10 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 ### Outros movimentos
 
 - Painel: 240 ms, entra pela esquerda e empurra a página.
-- Barra de comando: 180 ms, cresce do próprio campo, para baixo.
-- Aba nova: 200 ms, abre da largura zero e as outras cedem.
+- Barra de comando: 180 ms, cresce no meio da janela, de cima para baixo.
+- Aba nova: 200 ms, a linha entra pela esquerda e as outras cedem.
+- Troca de espaço: 300 ms, as listas deslizam de lado.
+- Barra lateral: 260 ms para esconder e mostrar.
 - "Por que aqui?": 220 ms, o cartão abre no lugar.
 
 ## Ícones
@@ -91,8 +94,8 @@ Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favorito
 ## Janela
 
 - Mínima de 900 × 600.
-- Até 1100 de largura, o painel fica por cima da página, com sombra.
-- As abas encolhem de 236 até 120. Depois disso, rolam para o lado.
+- Com menos de 1000 de largura ao lado da barra lateral, o painel fica por cima da página, com sombra.
+- Com a barra lateral escondida, o mouse na borda esquerda traz ela de volta.
 
 ## Textos
 
@@ -111,6 +114,9 @@ Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favorito
 | ⌘L | Ir para o campo | ⌥⌘F | Buscar no que já li |
 | ⌘[ e ⌘] | Voltar e avançar | ⌘D | Favoritar |
 | ⌘R | Recarregar | ⌥⌘L | Baixados |
+| ⌘S | Barra lateral | ⌥⌘T | Nova aba ao lado |
+| ⇧⌘P | Fixar a aba | ⇧⌘K | Limpar as abas de hoje |
+| ⌃1 a ⌃9 | Ir para um espaço | ⌥⌘← e ⌥⌘→ | Espaço anterior e próximo |
 
 Na barra de comando: setas andam, Retorno abre, ⌘Retorno abre em outra aba, ⌘1 busca no searchbr, ⌘2 busca fora, Esc fecha.
 

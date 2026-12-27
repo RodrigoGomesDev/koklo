@@ -38,6 +38,51 @@ struct FavoritesPanelView: View {
     }
 }
 
+struct ArchivePanelView: View {
+    let model: BrowserModel
+
+    var body: some View {
+        let _ = model.app.changes
+        let kept = model.app.store.archived()
+
+        PanelFrame(model: model, panel: .archive, subtitle: "Abas que você limpou ou deixou paradas") {
+            if kept.isEmpty {
+                EmptyNote(
+                    title: "Nada arquivado ainda",
+                    text: "Uma aba parada por muito tempo vem para cá, e volta quando você clicar."
+                )
+                .padding(.top, Tela.painel.vazioTopo - 120)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(kept) { item in
+                            RowButton(action: { model.bringBack(item) }) {
+                                PathLine(
+                                    icons: model.app.icons, url: item.url, letter: Site.letter(item.url),
+                                    search: false, title: item.title,
+                                    detail: "\(PathText.day(item.at, now: Date(), calendar: .current)), \(Site.name(item.url))",
+                                    current: false)
+                            }
+                            .contextMenu {
+                                Button("Tirar da Lista") {
+                                    try? model.app.store.removeArchived(item.id)
+                                    model.app.changed()
+                                }
+                            }
+                        }
+                        QuietButton(title: "Esvaziar") {
+                            try? model.app.store.clearArchive()
+                            model.app.changed()
+                        }
+                        .padding(.vertical, 12)
+                    }
+                    .padding(.horizontal, Tela.painel.listaLado)
+                }
+            }
+        }
+    }
+}
+
 struct DownloadsPanelView: View {
     let model: BrowserModel
 

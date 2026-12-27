@@ -72,7 +72,8 @@ struct NewTabView: View {
                 }
                 CommandField(
                     text: model.field.text, size: Tipo.buscaNovaAba.size,
-                    label: "Endereço, busca, memória ou comando", focus: model.strip.activeID.hashValue,
+                    label: "Endereço, busca, memória ou comando",
+                    focus: model.strip.activeID.hashValue &+ model.fieldFocus,
                     change: { model.type($0, inBar: false) },
                     move: { model.moveSelection($0, inBar: false) },
                     submit: { model.choose(inBar: false, newTab: $0) },
@@ -119,7 +120,8 @@ struct NewTabView: View {
         let start = Calendar.current.startOfDay(for: now)
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: start) ?? start
         return Today(
-            sites: store.homeSites(),
+            // What is kept is already in the sidebar, when it is there.
+            sites: store.homeSites(kept: model.sidebarHidden),
             // A ninth would not fit in the row.
             room: store.pinned().count < 8,
             stops: PathBuilder.stops(in: store.visits(from: start, to: now.addingTimeInterval(60))),
