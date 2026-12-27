@@ -20,8 +20,9 @@ struct TabStripView: View {
                 if scrolls {
                     ScrollViewReader { proxy in
                         ScrollView(.horizontal, showsIndicators: false) { tabs(width: width) }
-                            .onAppear { proxy.scrollTo(model.strip.activeID) }
-                            .onChange(of: model.strip.activeID) { _, id in proxy.scrollTo(id) }
+                            .onAppear { follow(proxy) }
+                            .onChange(of: model.strip.activeID) { follow(proxy) }
+                            .onChange(of: count) { follow(proxy) }
                     }
                     .frame(width: max(0, available))
                 } else {
@@ -47,6 +48,15 @@ struct TabStripView: View {
             .padding(.top, Tela.abas.topo)
         }
         .background(WindowDrag())
+    }
+
+    /// Keeps the active tab in sight. Again once a new tab has grown, since it has no place to scroll to before.
+    private func follow(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo(model.strip.activeID)
+        Task {
+            try? await Task.sleep(for: .seconds(Movimento.abaNova * 1.5))
+            proxy.scrollTo(model.strip.activeID)
+        }
     }
 
     private func tabs(width: CGFloat) -> some View {

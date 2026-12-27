@@ -251,7 +251,12 @@ public enum PathText {
         let labels = site.split(separator: ".")
         let generic: Set<Substring> = ["com", "org", "net", "gov", "edu", "br", "pt", "en", "portal", "app", "m"]
         guard let main = labels.first(where: { !generic.contains($0) }) else { return site }
-        return main.prefix(1).uppercased() + main.dropFirst()
+        // Names that a capital first letter alone gets wrong.
+        let written = [
+            "github": "GitHub", "gitlab": "GitLab", "linkedin": "LinkedIn", "youtube": "YouTube",
+            "whatsapp": "WhatsApp", "stackoverflow": "Stack Overflow", "duckduckgo": "DuckDuckGo",
+        ]
+        return written[String(main)] ?? main.prefix(1).uppercased() + main.dropFirst()
     }
 
     /// The line under a step: where you are, when you searched, or how long you read.

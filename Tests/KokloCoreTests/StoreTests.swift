@@ -40,7 +40,7 @@ import Testing
     ] {
         try store.addVisit(tab: tab, url: URL(string: address)!, title: "", parent: nil)
     }
-    #expect(store.topSites().map(\.name) == ["Panelinha", "Github"])
+    #expect(store.topSites().map(\.name) == ["Panelinha", "GitHub"])
 }
 
 @Test(arguments: [

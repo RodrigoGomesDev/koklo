@@ -68,22 +68,23 @@
         // MARK: - The example day
 
         private func visit(_ title: String, _ url: String, pages: Int, minutesAgo: Double, earliest: Double) {
-            // Never before today began, even when the pictures are taken just after midnight.
-            let start = max(day.addingTimeInterval(earliest * 60), now.addingTimeInterval(-minutesAgo * 60))
+            // Never before today began: just after midnight, `earliest` says how far into the day so far.
+            let sofar = now.timeIntervalSince(day)
+            let start = max(day.addingTimeInterval(sofar * earliest), now.addingTimeInterval(-minutesAgo * 60))
             let tab = UUID()
             var parent: Int64?
             for index in 0..<pages {
                 let address = URL(string: index == 0 ? url : "\(url)/\(index)")!
                 parent = try? browser.store.addVisit(
-                    tab: tab, url: address, title: index == 0 ? title : "\(title), parte \(index + 1)", parent: parent,
+                    tab: tab, url: address, title: index == pages - 1 ? title : "\(title), parte \(index + 1)", parent: parent,
                     now: start.addingTimeInterval(Double(index)))
             }
         }
 
         private func seed() {
             let store = browser.store
-            visit("Parcelar DAS atrasado do MEI", "https://www.gov.br/mei", pages: 3, minutesAgo: 500, earliest: 0.1)
-            visit("Polvilho azedo ou doce", "https://panelinha.com.br/polvilho", pages: 4, minutesAgo: 190, earliest: 0.2)
+            visit("Parcelar DAS atrasado do MEI", "https://www.gov.br/mei", pages: 3, minutesAgo: 500, earliest: 0.2)
+            visit("Polvilho azedo ou doce", "https://panelinha.com.br/polvilho", pages: 4, minutesAgo: 190, earliest: 0.6)
 
             // Yesterday, and sites opened often, for the new tab page.
             let yesterday = day.addingTimeInterval(-12 * 3600)
@@ -189,6 +190,13 @@
             try png.write(to: file)
         }
 
+        /// A field given focus selects its text; the guide shows the cursor after it.
+        private func caretToEnd(_ window: NSWindow) async {
+            await Snapshot.pause(500)
+            guard let editor = window.firstResponder as? NSTextView else { return }
+            editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+        }
+
         private func saved(_ url: URL, _ title: String, active: Bool = false) -> Store.SavedTab {
             Store.SavedTab(url: url, title: title, letter: Site.letter(url), state: nil, active: active)
         }
@@ -198,6 +206,38 @@
                 saved(serra, "Serra dos Órgãos", active: true), saved(travessia, "Petrópolis–Teresópolis"),
                 saved(previsao, "Previsão para Teresópolis"), saved(polvilho, "Polvilho azedo ou doce"),
             ]
+        }
+
+        /// Real sites, typed into the address field one after the other in one tab.
+        func browse(_ addresses: [String]) async -> Bool {
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            Hover.ignored = true
+            TabPage.assumeVisible = true
+            browser.icons.enabled = true
+            browser.welcome()
+            let window = app.makeWindow()
+            let model = window.model
+            await Snapshot.arrange(window)
+            for (number, address) in addresses.enumerated() {
+                model.type(address, inBar: false)
+                model.choose(inBar: false)
+                await Snapshot.pause(800)
+                await Snapshot.wait(30) { model.activePage.map { !$0.web.isLoading } ?? false }
+                await Snapshot.pause(5000)
+                let page = model.activePage
+                let text = page.map { $0.web.url?.absoluteString ?? "" } ?? ""
+                print(number, address, "->", text.prefix(120), "|", page?.title ?? "", "|", page?.failure?.message ?? "",
+                    page?.web.isLoading == true ? "| ainda carregando" : "")
+                do { try await capture(window, to: folder.appending(path: "site-\(number).png")) } catch {
+                    passed = false
+                    print("capture failed:", error.localizedDescription)
+                }
+                fflush(stdout)
+            }
+            for visit in browser.store.visits(onDayOf: Date(), calendar: .current) {
+                print("visita", visit.id, visit.parent ?? 0, visit.url.absoluteString.prefix(110), "|", visit.title.prefix(40))
+            }
+            return passed
         }
 
         func take() async -> Bool {
@@ -217,6 +257,8 @@
             let main = app.makeWindow(tabs: guideTabs)
             let tabs = main.model
             await loaded(tabs)
+            // The article is loaded to give its tab a picture; that load is not part of the way to it.
+            try? browser.store.db.run("DELETE FROM visits WHERE url = ?", [.text(serra.absoluteString)])
             // The way to the article: a search, a page from its results and a link from there.
             if browser.searchbr != nil {
                 tabs.search(.searchbr, "travessia petrópolis dias")
@@ -236,12 +278,14 @@
             await shot("pagina-com-caminho", main)
 
             tabs.openCommand("serra dos ór")
+            await caretToEnd(main)
             await shot("barra-de-comando", main)
             tabs.command = nil
 
             tabs.openFind()
             tabs.findText = "campos de altitude"
             tabs.find(backwards: false)
+            await caretToEnd(main)
             await shot("buscar-na-pagina", main)
             tabs.closeFind()
 
@@ -252,6 +296,7 @@
                 await loaded(tabs)
                 tabs.explained = hit.id
             }
+            await caretToEnd(main)
             await shot("memoria", main)
             tabs.go(serra, arrival: .link)
             await loaded(tabs)
@@ -292,10 +337,15 @@
             tabs.panel = nil
             await shot("nova-aba", main)
             tabs.type("serra", inBar: false)
+            await caretToEnd(main)
             await shot("nova-aba-digitando", main)
             tabs.field = CommandState()
 
-            for _ in 0..<9 { tabs.newTab() }
+            // One at a time, as keys arrive: the views only redraw between one and the next.
+            for _ in 0..<9 {
+                tabs.newTab()
+                await Snapshot.pause(60)
+            }
             tabs.select(number: 1)
             await loaded(tabs)
             await shot("muitas-abas", main)

@@ -28,7 +28,10 @@ extension TabPage: WKNavigationDelegate {
         }
         if mainFrame {
             switch action.navigationType {
-            case .linkActivated, .formSubmitted, .formResubmitted: arrival = .link
+            case .linkActivated: arrival = .link
+            // A form sent as soon as the page opens was sent by the page, like a redirect.
+            case .formSubmitted, .formResubmitted:
+                if Date().timeIntervalSince(visitStarted) > 2.5 { arrival = .link }
             case .backForward: arrival = .history
             case .reload: arrival = .reload
             default: break
@@ -56,6 +59,13 @@ extension TabPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { committed() }
+
+    /// Called by WebKit when a page changes its own address. The public delegate has nothing that tells
+    /// going somewhere new from rewriting the address of where you are.
+    @objc(_webView:navigation:didSameDocumentNavigation:)
+    func sameDocument(_ webView: WKWebView, navigation: WKNavigation?, type: Int) {
+        if let how = SameDocument(rawValue: type) { moved(how) }
+    }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finished() }
 

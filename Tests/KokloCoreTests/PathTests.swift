@@ -82,6 +82,7 @@ func aPageShowsTheTimeReadOnlyWhenThereWasSome(seconds: Double, text: String) {
 @Test func sitesAreNamedByTheirOwnPart() {
     #expect(PathText.siteName("panelinha.com.br") == "Panelinha")
     #expect(PathText.siteName("pt.wikipedia.org") == "Wikipedia")
+    #expect(PathText.siteName("github.com") == "GitHub")
     #expect(Site.letter(URL(string: "https://portal.inmet.gov.br/")!) == "i")
     #expect(Site.name(URL(string: "https://www.GOV.br/x")!) == "gov.br")
 }

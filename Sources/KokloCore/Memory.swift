@@ -145,7 +145,7 @@ extension Store {
     }
 
     /// Pages that hold the words: the ones with the whole phrase first, then the best matches.
-    public func recall(_ query: String, limit: Int = 30) -> [MemoryHit] {
+    public func recall(_ query: String, limit: Int = 30, now: Date = Date()) -> [MemoryHit] {
         let words = Searchbr.tokenize(query)
         guard !words.isEmpty else { return [] }
         let stems = Self.stems(query)
@@ -173,14 +173,26 @@ extension Store {
                 }
             }
         }
-        return hits.sorted { $0.value.order < $1.value.order }.prefix(limit).compactMap { id, hit in
+        // Pages with the whole phrase come first. Then what mattered most: how long it was read, whether to the
+        // end, how often it was opened again and how lately. The text match only breaks ties.
+        let week = now.addingTimeInterval(-7 * 86_400)
+        let ranked = hits.compactMap { id, hit -> (score: Double, order: Int, hit: MemoryHit)? in
             let rows = try? db.query(
                 "SELECT \(Self.pageColumns) FROM pages WHERE id = ?", [.int(id)], row: Self.page)
             guard let page = rows?.first ?? nil else { return nil }
-            return MemoryHit(
+            let opened =
+                (try? db.query("SELECT count(*) FROM reads WHERE page = ? AND at >= ?", [.int(id), .date(week)]) {
+                    $0.int(0)
+                })?.first ?? 0
+            var score = hit.whole ? 100.0 : 0
+            score += min(page.seconds, 900) / 300 + (page.scroll >= 0.9 ? 1 : 0)
+            score += Double(min(opened, 4)) / 2 + 2 * exp(-max(0, now.timeIntervalSince(page.lastRead)) / (30 * 86_400))
+            let found = MemoryHit(
                 page: page, paragraph: Int(hit.row % Self.span), text: hit.text,
                 wholePhrase: hit.whole && words.count > 1, words: stems)
+            return (score, hit.order, found)
         }
+        return ranked.sorted { ($0.score, -$0.order) > ($1.score, -$1.order) }.prefix(limit).map(\.hit)
     }
 
     /// Why a page is where it is, in the words of what happened.
@@ -318,7 +330,7 @@ public enum Highlight {
 
     /// The matching words; neighbours that also match are joined into one mark.
     public static func ranges(in text: String, words: [String]) -> [Range<String.Index>] {
-        var matches: [Range<String.Index>] = []
+        var marks: [(range: Range<String.Index>, carries: Bool)] = []
         var index = text.startIndex
         while index < text.endIndex {
             guard text[index].isLetter || text[index].isNumber else {
@@ -330,29 +342,18 @@ public enum Highlight {
             let folded = Searchbr.fold(String(text[index..<end]))
             // Words of one or two letters ("de", "da") must match whole, or they would mark "deixa".
             if words.contains(where: { $0.count > 2 ? folded.hasPrefix($0) : folded == $0 }) {
+                let carries = folded.count > 2
                 // Join with the previous match when only spaces or hyphens sit between them.
-                if let last = matches.last, text[last.upperBound..<index].allSatisfy({ $0 == " " || $0 == "-" }) {
-                    matches[matches.count - 1] = last.lowerBound..<end
+                if let last = marks.last, text[last.range.upperBound..<index].allSatisfy({ $0 == " " || $0 == "-" }) {
+                    marks[marks.count - 1] = (last.range.lowerBound..<end, last.carries || carries)
                 } else {
-                    matches.append(index..<end)
+                    marks.append((index..<end, carries))
                 }
             }
             index = end
         }
-        // Small words such as "de" join the marks around them, the way a phrase reads.
-        var joined: [Range<String.Index>] = []
-        for match in matches {
-            if let last = joined.last {
-                let between = text[last.upperBound..<match.lowerBound].trimmingCharacters(in: .whitespaces)
-                if !between.isEmpty, between.count <= 3, between.allSatisfy(\.isLetter),
-                    words.contains(Searchbr.fold(between))
-                {
-                    joined[joined.count - 1] = last.lowerBound..<match.upperBound
-                    continue
-                }
-            }
-            joined.append(match)
-        }
-        return joined
+        // A lone "de" far from the rest says nothing, unless short words are all that was searched.
+        let onlyShort = !words.contains { $0.count > 2 }
+        return marks.filter { $0.carries || onlyShort }.map(\.range)
     }
 }

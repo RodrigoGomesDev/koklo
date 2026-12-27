@@ -150,9 +150,25 @@ private func store() throws -> Store {
     let text = "A trilha entra nos campos de altitude e o mato baixo deixa ver a serra inteira."
     let marked = Highlight.snippet(text, words: ["campo", "de", "altitude"]).filter(\.marked).map(\.text)
     #expect(marked == ["campos de altitude"])
+    let loose = Highlight.snippet("O abrigo de pedra deixa ver os campos.", words: ["de", "campos"])
+    #expect(loose.filter(\.marked).map(\.text) == ["campos"])
     let long = String(repeating: "palavra solta ", count: 20) + "neblina " + String(repeating: "e mais texto ", count: 20)
     let pieces = Highlight.snippet(long, words: ["neblina"])
     #expect(pieces.first?.text == "…" && pieces.last?.text == "…")
     #expect(pieces.filter(\.marked).map(\.text) == ["neblina"])
     #expect(pieces.map(\.text).joined().count < 180)
+}
+
+@Test func thePageThatMatteredMoreComesBeforeTheShorterMatch() throws {
+    let store = try Store(path: ":memory:")
+    let short = URL(string: "https://example.org/curta")!
+    let read = URL(string: "https://example.org/lida")!
+    let now = Date()
+    try store.remember(
+        url: short, title: "Curta", paragraphs: ["campos de altitude"], seconds: 20, scroll: 0.2, search: nil,
+        now: now.addingTimeInterval(-90 * 86_400))
+    try store.remember(
+        url: read, title: "Lida", paragraphs: ["A trilha entra nos campos de altitude e segue por muito tempo."],
+        seconds: 600, scroll: 1, search: nil, now: now)
+    #expect(store.recall("campos de altitude", now: now).map(\.page.url) == [read, short])
 }

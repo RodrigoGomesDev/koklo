@@ -8,9 +8,10 @@
     /// `Koklo --snapshot <folder>` saves one picture per guide screen and quits. It captures the app's own
     /// window, which macOS allows without the screen recording permission.
     /// `Koklo --selftest` browses a local test site, checks what was kept and quits.
+    /// `Koklo --web <folder> <address>...` opens real sites, pictures each one and quits.
     @MainActor enum Snapshot {
         static var requested: Bool {
-            CommandLine.arguments.contains("--snapshot") || CommandLine.arguments.contains("--selftest")
+            !Set(["--snapshot", "--selftest", "--web"]).isDisjoint(with: CommandLine.arguments)
         }
 
         static func run(_ app: AppDelegate) {
@@ -22,6 +23,9 @@
                 if let flag = arguments.firstIndex(of: "--snapshot"), flag + 1 < arguments.count {
                     let folder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
                     passed = await Pictures(app: app, folder: folder).take()
+                } else if let flag = arguments.firstIndex(of: "--web"), flag + 1 < arguments.count {
+                    let folder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+                    passed = await Pictures(app: app, folder: folder).browse(Array(arguments[(flag + 2)...]))
                 } else {
                     passed = await SelfTest(app: app).run()
                 }

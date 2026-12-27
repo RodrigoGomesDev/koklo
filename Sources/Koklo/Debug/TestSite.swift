@@ -92,6 +92,20 @@
                     <p>Página que troca o próprio endereço.</p>
                     <script>setTimeout(function(){history.pushState({}, '', '/spa/segunda'); document.title='Segunda tela'}, 300)</script>
                     """)
+            case "/trocar":
+                return page(
+                    "Endereço limpo",
+                    """
+                    <p>Página que limpa o próprio endereço.</p>
+                    <script>setTimeout(function(){history.replaceState({}, '', '/trocado')}, 300)</script>
+                    """)
+            case "/conferir":
+                return page(
+                    "Conferindo",
+                    """
+                    <form id="f" method="get" action="/c"></form>
+                    <script>setTimeout(function(){document.getElementById('f').submit()}, 300)</script>
+                    """)
             case "/chamar":
                 return page(
                     "Chamada",

@@ -75,6 +75,12 @@
             model.go(base.appending(path: "redirect"))
             check("um redirecionamento termina no destino", await loaded(model, "/c"))
             check("e conta como um passo só", visits().count == 3)
+            model.go(base.appending(path: "trocar"))
+            let rewritten = await Snapshot.wait { visits().last?.url.path == "/trocado" }
+            check("um endereço reescrito pela página não vira outro passo", rewritten && visits().count == 4)
+            model.go(base.appending(path: "conferir"))
+            let sent = await loaded(model, "/c")
+            check("um formulário que a página envia sozinha conta um passo só", sent && visits().count == 5)
             model.go(base.appending(path: "spa"))
             check(
                 "uma página que troca o próprio endereço vira dois passos",

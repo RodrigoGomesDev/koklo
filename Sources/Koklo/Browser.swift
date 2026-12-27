@@ -18,7 +18,7 @@ struct Folders {
         #if DEBUG
             let arguments = CommandLine.arguments
             // Pictures and self tests never see the person's own files.
-            if arguments.contains("--snapshot") || arguments.contains("--selftest") {
+            if arguments.contains("--snapshot") || arguments.contains("--selftest") || arguments.contains("--web") {
                 data = files.temporaryDirectory.appending(path: "koklo-test-\(UUID().uuidString)")
                 downloads = data.appending(path: "Downloads")
             }

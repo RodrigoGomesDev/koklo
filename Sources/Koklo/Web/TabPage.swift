@@ -41,7 +41,9 @@ final class TabPage: NSObject {
     /// The address the app itself is loading.
     @ObservationIgnored var asked: URL?
     @ObservationIgnored private var watches: [NSKeyValueObservation] = []
-    @ObservationIgnored private var visitStarted = Date.distantPast
+    @ObservationIgnored private(set) var visitStarted = Date.distantPast
+    /// The address of the current step of the path.
+    @ObservationIgnored private var recorded: URL?
     /// A paragraph to scroll to once the page is in, when it was opened from the memory.
     @ObservationIgnored var reveal: MemoryHit?
 
@@ -82,17 +84,8 @@ final class TabPage: NSObject {
         progress = web.estimatedProgress
         canGoBack = web.canGoBack
         canGoForward = web.canGoForward
-        if let new = web.url, new != url, !web.isLoading, let old = url {
-            // The page changed its own address without loading anything (a single page app, or an anchor).
-            url = new
-            if Store.pageKey(new) != Store.pageKey(old) {
-                flush()
-                resetReading()
-                if arrival == .other { arrival = .link }
-                record(new)
-                arrival = .other
-            }
-        }
+        // In-page changes are recorded in `moved`; here the address bar just follows.
+        if let new = web.url, new != url, !web.isLoading, url != nil { url = new }
         if let visit, let title = web.title, !title.isEmpty, web.url == url, model?.isPrivate == false {
             try? model?.app.store.setVisitTitle(visit, title)
         }
@@ -167,7 +160,36 @@ final class TabPage: NSObject {
 
     // MARK: - The Path
 
-    private func record(_ address: URL) {
+    /// How a page changed its own address, in WebKit's numbering.
+    enum SameDocument: Int {
+        case anchor, push, replace, pop
+    }
+
+    /// The page changed its address without loading anything: a single page app, or a jump within the page.
+    func moved(_ how: SameDocument) {
+        guard let address = web.url else { return }
+        url = address
+        // An anchor leads to another part of the same page.
+        if Store.pageKey(address) != recorded.map(Store.pageKey) {
+            flush()
+            resetReading()
+            if how == .replace, let visit, let model, !model.isPrivate {
+                // Rewriting the address goes nowhere: it is still the same step.
+                recorded = address
+                try? model.app.store.replaceVisit(visit, url: address)
+                model.app.changed()
+            } else {
+                record(address, as: how == .pop ? .history : .link)
+            }
+        }
+        if let visit, let title = web.title, !title.isEmpty, model?.isPrivate == false {
+            try? model?.app.store.setVisitTitle(visit, title)
+        }
+        model?.tabChanged(self)
+    }
+
+    private func record(_ address: URL, as arrival: Arrival) {
+        recorded = address
         guard let model, !model.isPrivate, ["http", "https", "koklo"].contains(address.scheme ?? "") else {
             visit = nil
             return
@@ -286,7 +308,7 @@ final class TabPage: NSObject {
         resetReading()
         url = address
         failure = nil
-        record(address)
+        record(address, as: arrival)
         arrival = .other
         model?.arrived(self)
         model?.tabChanged(self)

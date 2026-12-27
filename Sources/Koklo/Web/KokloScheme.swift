@@ -105,6 +105,7 @@ final class KokloScheme: NSObject, WKURLSchemeHandler {
     static func configuration(app: Browser, store: WKWebsiteDataStore) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
+        SiteKeys.guardKeys(of: store, in: app.folders.data)
         configuration.applicationNameForUserAgent = agent
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
