@@ -4,8 +4,8 @@ import Observation
 import SwiftUI
 import WebKit
 
-enum Panel: String {
-    case path, memory, ask, favorites, downloads, archive, settings
+enum Panel: String, CaseIterable {
+    case path, memory, ask, favorites, downloads, archive
 
     /// The memory needs room for the sentences it finds.
     var width: CGFloat { self == .memory ? Medida.painelMemoria : Medida.painel }
@@ -18,7 +18,48 @@ enum Panel: String {
         case .favorites: "Favoritos"
         case .downloads: "Baixados"
         case .archive: "Arquivadas"
-        case .settings: "Ajustes"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .path: "text.alignleft"
+        case .memory: "bookmark"
+        case .ask: "bubble.left"
+        case .favorites: "star"
+        case .downloads: "arrow.down.to.line"
+        case .archive: "archivebox"
+        }
+    }
+}
+
+/// The pages of the settings, in one place over the page area.
+enum Central: String, CaseIterable {
+    case themes, shapes, newTab, tabs, search, memory, shortcuts, general
+
+    var label: String {
+        switch self {
+        case .themes: "Temas"
+        case .shapes: "Formas"
+        case .newTab: "Nova aba"
+        case .tabs: "Abas"
+        case .search: "Busca"
+        case .memory: "Memória"
+        case .shortcuts: "Atalhos"
+        case .general: "Geral"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .themes: "paintpalette"
+        case .shapes: "square.on.circle"
+        case .newTab: "plus.square"
+        case .tabs: "square.on.square"
+        case .search: "magnifyingglass"
+        case .memory: "bookmark"
+        case .shortcuts: "keyboard"
+        case .general: "gearshape"
         }
     }
 }
@@ -60,6 +101,12 @@ final class BrowserModel {
     /// Which way the last change of space went, for the sideways movement.
     private(set) var spaceStep = 1
     var panel: Panel?
+    /// The settings page on screen, nil while they are away.
+    var central: Central?
+    /// Where they were left.
+    @ObservationIgnored private var centralLast = Central.themes
+    /// The panels, offered from the foot of the sidebar.
+    var libraryOpen = false
     /// nil while the command bar is closed.
     var command: CommandState?
     /// What is typed in the new tab field, and what it suggests.
@@ -261,6 +308,7 @@ final class BrowserModel {
         if home != space { show(space: home) }
         touch()
         command = nil
+        central = nil
         field = CommandState()
         edit {
             $0.select(id)
@@ -274,6 +322,7 @@ final class BrowserModel {
     /// A blank tab, showing the new tab page.
     func newTab() {
         command = nil
+        central = nil
         field = CommandState()
         animate(.easeOut(duration: Movimento.abaNova)) {
             edit {
@@ -286,6 +335,7 @@ final class BrowserModel {
 
     /// Command-T: the bar comes up and what is chosen gets a tab of its own.
     func summon(beside: Bool = false) {
+        closeCentral()
         if strip.active.isNew {
             fieldFocus += 1
             return
@@ -460,6 +510,7 @@ final class BrowserModel {
         }
         touch()
         command = nil
+        central = nil
         // A tile is the same in every space: the tab it has comes along, instead of the page loading twice.
         let tab: BrowserTab
         if pin.space == nil,
@@ -608,6 +659,7 @@ final class BrowserModel {
         renaming = nil
         spaceStep = to > (order.firstIndex(of: space) ?? 0) ? 1 : -1
         if strips[id] == nil { strips[id] = TabStrip([]) }
+        app.follow(self, to: id)
         animate(.snappy(duration: 0.28)) { space = id }
         touch()
         showActive()
@@ -718,6 +770,7 @@ final class BrowserModel {
     func openFind() {
         guard activePage != nil else { return }
         command = nil
+        closeCentral()
         findText = findText ?? ""
         findMissed = false
         findFocus += 1
@@ -761,6 +814,7 @@ final class BrowserModel {
     /// Opens in the tab on screen. `arrival` says whether the page continues the way or starts another.
     func go(_ url: URL, arrival: TabPage.Arrival = .typed) {
         command = nil
+        central = nil
         field = CommandState()
         let id = strip.activeID
         update(id) { tab in
@@ -845,13 +899,44 @@ final class BrowserModel {
 
     func toggle(_ wanted: Panel) {
         command = nil
-        panel = panel == wanted ? nil : wanted
+        libraryOpen = false
+        // Over the settings, asking for a panel shows it, even the one that was open under them.
+        panel = panel == wanted && central == nil ? nil : wanted
+        closeCentral()
         if panel == .memory { memoryFocus += 1 }
+    }
+
+    // MARK: - Settings
+
+    func openCentral(_ page: Central? = nil) {
+        command = nil
+        libraryOpen = false
+        central = page ?? centralLast
+        centralLast = central ?? .themes
+        // The keys stop going to the page underneath.
+        window?.makeFirstResponder(nil)
+    }
+
+    func closeCentral() {
+        guard central != nil else { return }
+        central = nil
+        showActive()
+    }
+
+    func toggleCentral() {
+        if central == nil { openCentral() } else { closeCentral() }
+    }
+
+    /// Windows and pages keep some colors of their own, given again here.
+    func restyled() {
+        (window as? BrowserWindow)?.dress()
+        pages.values.forEach { $0.restyle() }
     }
 
     /// Opens the memory with the cursor in its search.
     func searchMemory() {
         command = nil
+        closeCentral()
         panel = .memory
         memoryFocus += 1
     }
@@ -1058,6 +1143,7 @@ final class BrowserModel {
     // MARK: - Command bar
 
     func openCommand(_ text: String? = nil) {
+        closeCentral()
         if strip.active.isNew {
             field.text = text ?? field.text
             suggest(field.text, into: &field)

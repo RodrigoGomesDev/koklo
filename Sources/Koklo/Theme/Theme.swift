@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import KokloCore
 import SwiftUI
 
 nonisolated struct TypeStyle {
@@ -35,7 +36,8 @@ extension Color {
     }
 }
 
-/// Hanken Grotesk, shipped inside the app. It is a variable font, so any weight from 100 to 900 works.
+/// The letters chosen in the settings. The guide's are Hanken Grotesk, shipped inside the app: a variable font, so
+/// any weight from 100 to 900 works.
 @MainActor enum Fonts {
     private static var cache: [String: Font] = [:]
 
@@ -47,20 +49,46 @@ extension Color {
     }
 
     static func font(_ size: CGFloat, _ weight: CGFloat) -> Font {
-        let key = "\(size)/\(weight)"
+        let look = Paint.shared.look
+        let key = "\(look.face.rawValue)/\(look.scale)/\(size)/\(weight)"
         if let cached = cache[key] { return cached }
         let font = Font(nsFont(size, weight) as CTFont)
         cache[key] = font
         return font
     }
 
-    static func nsFont(_ size: CGFloat, _ weight: CGFloat) -> NSFont {
-        let weightAxis = 0x7767_6874  // "wght"
-        let descriptor = NSFontDescriptor(fontAttributes: [
-            .family: Tipo.familia,
-            NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: weight],
-        ])
-        return NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size)
+    /// With a face given, it comes at the size asked: that is how the settings show each one.
+    static func nsFont(_ size: CGFloat, _ weight: CGFloat, face chosen: Look.Face? = nil) -> NSFont {
+        let look = Paint.shared.look
+        let size = chosen == nil ? (size * look.scale * 2).rounded() / 2 : size
+        let face = chosen ?? look.face
+        let system = NSFont.systemFont(ofSize: size, weight: systemWeight(weight))
+        let design: NSFontDescriptor.SystemDesign
+        switch face {
+        case .koklo:
+            let weightAxis = 0x7767_6874  // "wght"
+            let descriptor = NSFontDescriptor(fontAttributes: [
+                .family: Tipo.familia,
+                NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: weight],
+            ])
+            return NSFont(descriptor: descriptor, size: size) ?? system
+        case .system: return system
+        case .rounded: design = .rounded
+        case .serif: design = .serif
+        case .mono: design = .monospaced
+        }
+        return system.fontDescriptor.withDesign(design).flatMap { NSFont(descriptor: $0, size: size) } ?? system
+    }
+
+    private static func systemWeight(_ weight: CGFloat) -> NSFont.Weight {
+        switch weight {
+        case ..<350: .light
+        case ..<450: .regular
+        case ..<550: .medium
+        case ..<650: .semibold
+        case ..<750: .bold
+        default: .heavy
+        }
     }
 }
 

@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return
         }
         NSApp.mainMenu = MainMenu.make()
+        if browser.store.look.mode != .auto { browser.wearMode() }
         #if DEBUG
             if Snapshot.requested {
                 Snapshot.run(self)
@@ -102,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         windows.append(window)
         browser.register(model)
+        browser.follow(model)
         window.makeKeyAndOrderFront(nil)
         window.placeTrafficLights()
         model.showActive()
@@ -172,7 +174,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let key = NSApp.keyWindow, !(key is BrowserWindow) {
             key.performClose(sender)
         } else if let model = front {
-            model.close(model.strip.activeID)
+            // Over the page, the settings are what there is to close.
+            if model.central != nil { model.closeCentral() } else { model.close(model.strip.activeID) }
         }
     }
 
@@ -192,7 +195,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func showAsk(_ sender: Any?) { front?.toggle(.ask) }
     @objc func showFavorites(_ sender: Any?) { front?.toggle(.favorites) }
     @objc func showDownloads(_ sender: Any?) { front?.toggle(.downloads) }
-    @objc func showSettings(_ sender: Any?) { front?.toggle(.settings) }
+    @objc func showSettings(_ sender: Any?) { front?.toggleCentral() }
+    @objc func showThemes(_ sender: Any?) { front?.openCentral(.themes) }
     @objc func searchMemory(_ sender: Any?) { front?.searchMemory() }
     @objc func nextTab(_ sender: Any?) { front?.step(1) }
     @objc func previousTab(_ sender: Any?) { front?.step(-1) }
@@ -242,6 +246,7 @@ enum MainMenu {
                     item("Sobre o Koklo", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
                     .separator(),
                     item("Ajustes…", #selector(AppDelegate.showSettings(_:)), ","),
+                    item("Temas…", #selector(AppDelegate.showThemes(_:)), ",", [.command, .shift]),
                     .separator(),
                     item("Ocultar o Koklo", #selector(NSApplication.hide(_:)), "h"),
                     item("Ocultar Outros", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

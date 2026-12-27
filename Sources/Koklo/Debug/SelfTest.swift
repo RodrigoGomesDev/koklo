@@ -315,6 +315,7 @@
                 await Snapshot.wait { again.model.activePage?.canGoBack == true })
 
             await keys(again)
+            await looks(again)
             return finish()
         }
 
@@ -669,6 +670,86 @@
             }
             await Snapshot.pause(600)
             return true
+        }
+
+        /// Whether a color drawn in this window is the one a theme gives for a role.
+        private func wears(_ color: NSColor?, _ role: Role, _ window: NSWindow) -> Bool {
+            var drawn: NSColor?
+            window.effectiveAppearance.performAsCurrentDrawingAppearance { drawn = color?.usingColorSpace(.sRGB) }
+            let palette = Paint.palette(Paint.shared.theme)
+            let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            guard let drawn, let wanted = (dark ? palette.dark : palette.light)[role] else { return false }
+            return abs(drawn.redComponent - wanted.red) < 0.01 && abs(drawn.greenComponent - wanted.green) < 0.01
+                && abs(drawn.blueComponent - wanted.blue) < 0.01
+        }
+
+        private func looks(_ window: BrowserWindow) async {
+            print("# aparência e ajustes")
+            let model = window.model
+            browser.restyle { $0.theme = "mata" }
+            await Snapshot.pause()
+            check("um tema veste a janela", wears(window.backgroundColor, .faixa, window))
+            check("e o fundo das páginas", wears(model.activePage?.web.underPageBackgroundColor, .pagina, window))
+            check("a aparência fica salva", Look.read(browser.store.setting("look")) == Paint.shared.look)
+
+            let first = model.space
+            if let other = try? browser.store.addSpace(name: "Outro", symbol: "leaf") {
+                browser.changed()
+                browser.restyle { $0.spaceThemes[String(other.id)] = "goiaba" }
+                check("o tema de um espaço só vale nele", Paint.shared.theme.id == "mata")
+                model.show(space: other.id)
+                await Snapshot.pause()
+                check("e aparece ao entrar nele", Paint.shared.theme.id == "goiaba")
+                model.show(space: first)
+                await Snapshot.pause()
+                check("e sai ao voltar", Paint.shared.theme.id == "mata")
+                model.removeSpace(other.id)
+            }
+
+            browser.restyle {
+                $0.custom = [Theme("meu", "Meu", Theme.mine, hue: 30, tint: 1, accent: 200, punch: 1)]
+                $0.theme = "meu"
+            }
+            await Snapshot.pause()
+            check("um tema criado aqui veste a janela", wears(window.backgroundColor, .faixa, window))
+            browser.restyle { $0.remove(custom: "meu") }
+            check("apagado, volta o do Koklo", Paint.shared.theme.id == Theme.house.id)
+
+            browser.restyle { $0.mode = .dark }
+            await Snapshot.pause()
+            check("dá para deixar sempre escuro", NSApp.appearance?.name == .darkAqua)
+            browser.restyle { $0.mode = .auto }
+            check("ou como o Mac", NSApp.appearance == nil)
+
+            browser.restyle { $0.side = .right }
+            await Snapshot.pause(600)
+            let light = window.standardWindowButton(.closeButton)
+            let left = light.map { $0.convert($0.bounds, to: nil).minX } ?? 0
+            check("com a barra na direita, os botões da janela vão junto", left > window.frame.width - Paint.shared.sidebar)
+            browser.restyle { $0.side = .left }
+            await Snapshot.pause(600)
+            check("e voltam", (light.map { $0.convert($0.bounds, to: nil).minX } ?? 999) < 40)
+
+            await press(window, ",", 43, .command)
+            check("Command-vírgula abre os ajustes", model.central != nil)
+            await press(window, "\u{1b}", 53)
+            check("Esc fecha", model.central == nil)
+            model.openCentral(.shapes)
+            await Snapshot.pause()
+            model.select(number: 1)
+            check("escolher uma aba fecha os ajustes", model.central == nil)
+            model.openCentral()
+            check("e eles voltam onde estavam", model.central == .shapes)
+            let open = model.strip.tabs.count
+            await press(window, "w", 13, .command)
+            check("Command-W fecha os ajustes, não a aba", model.central == nil && model.strip.tabs.count == open)
+            model.openCentral()
+            model.libraryOpen = true
+            model.toggle(.favorites)
+            check("um painel pedido aparece no lugar dos ajustes", model.central == nil && model.panel == .favorites && !model.libraryOpen)
+            model.toggle(.favorites)
+            check("e fecha", model.panel == nil)
+            browser.restyle { $0 = Look() }
         }
 
         private func finish() -> Bool {

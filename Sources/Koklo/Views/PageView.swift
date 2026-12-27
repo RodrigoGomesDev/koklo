@@ -1,3 +1,4 @@
+import KokloCore
 import SwiftUI
 import WebKit
 
@@ -10,6 +11,9 @@ struct PageView: NSViewRepresentable {
     var marked = false
     /// Said when the mouse goes down on a side of a split.
     var pressed: (() -> Void)?
+    /// The card's corners and the theme it is drawn in: a change of either paints it again.
+    var corner: CGFloat = 0
+    var theme = Theme.house
 
     final class Container: NSView {
         private weak var web: WKWebView?
@@ -24,7 +28,6 @@ struct PageView: NSViewRepresentable {
             super.init(frame: .zero)
             wantsLayer = true
             layer?.masksToBounds = true
-            layer?.cornerRadius = Tela.lado.canto
             paint()
         }
 
@@ -87,6 +90,7 @@ struct PageView: NSViewRepresentable {
 
     func updateNSView(_ view: Container, context: Context) {
         view.pressed = pressed
+        view.layer?.cornerRadius = corner
         view.marked = marked
         view.show(page.web)
         if view.shown != page.id {

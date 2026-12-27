@@ -25,13 +25,21 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         isReleasedWhenClosed = false
         tabbingMode = .disallowed
         contentMinSize = Medida.janelaMinima
-        backgroundColor = NSColor(Cor.faixa)
         // A private window is always dark, so it never passes for a normal one.
         if model.isPrivate { appearance = NSAppearance(named: .darkAqua) }
         let host = Host(rootView: RootView(model: model))
         host.sizingOptions = []
         contentView = host
         delegate = self
+        dress()
+    }
+
+    /// The window's own ground: the theme's, or nothing when the desktop is to show through.
+    func dress() {
+        let glass = Paint.shared.look.glass
+        isOpaque = !glass
+        backgroundColor = glass ? .clear : NSColor(Cor.faixa)
+        placeTrafficLights()
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
@@ -52,10 +60,13 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
         bar.origin.y = frame.height - strip
         container.frame = bar
         buttons[0].superview?.frame = container.bounds
+        // At the top of the sidebar, whichever side it is on.
+        let paint = Paint.shared
+        let edge = paint.look.side == .right ? frame.width - paint.sidebar : 0
         for (index, button) in buttons.enumerated() {
             button.setFrameOrigin(
                 NSPoint(
-                    x: Tela.semaforo.x + CGFloat(index) * Tela.semaforo.passo,
+                    x: edge + Tela.semaforo.x + CGFloat(index) * Tela.semaforo.passo,
                     y: ((strip - button.frame.height) / 2).rounded()))
         }
     }
@@ -73,7 +84,9 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
                 swipe = 0
                 swiped = false
             }
-            if event.locationInWindow.x < Tela.lado.largura, !swiped,
+            let paint = Paint.shared
+            let x = event.locationInWindow.x
+            if paint.look.side == .left ? x < paint.sidebar : x > frame.width - paint.sidebar, !swiped,
                 abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) * 1.5
             {
                 swipe += event.scrollingDeltaX
@@ -91,13 +104,20 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
                 }
                 view = found.superview
             }
+        // Esc leaves the settings, unless something is being typed in them.
+        case .keyDown where event.keyCode == 53 && model.central != nil && !(firstResponder is NSTextView):
+            model.closeCentral()
+            return
         default: break
         }
         super.sendEvent(event)
     }
 
     func windowDidResize(_ notification: Notification) { placeTrafficLights() }
-    func windowDidBecomeKey(_ notification: Notification) { placeTrafficLights() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        model.app.follow(model)
+        placeTrafficLights()
+    }
     func windowDidResignKey(_ notification: Notification) { placeTrafficLights() }
     func windowDidExitFullScreen(_ notification: Notification) { placeTrafficLights() }
 

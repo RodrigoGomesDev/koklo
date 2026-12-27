@@ -78,7 +78,41 @@ final class Browser {
         ownSearch = store.ownSearch
         tabsSleep = store.tabsSleep
         messagesStayOn = store.messagesStayOn
+        Paint.shared.wear(store.look)
         watchMemory()
+    }
+
+    // MARK: - Looks
+
+    /// Changes how the app looks and keeps it. Every window follows.
+    func restyle(_ change: (inout Look) -> Void) {
+        let before = Paint.shared.look
+        var look = before
+        change(&look)
+        guard look != before else { return }
+        Paint.shared.wear(look)
+        store.look = look
+        if look.mode != before.mode { wearMode() }
+        windows.forEach { $0.restyled() }
+    }
+
+    /// Light or dark as the Mac says, or as chosen here.
+    func wearMode() {
+        NSApp.appearance =
+            switch Paint.shared.look.mode {
+            case .auto: nil
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            }
+    }
+
+    /// Each space may have a theme of its own: the app wears the one of the window in front. A change of space
+    /// says which is coming, so its theme is on before its tabs are.
+    func follow(_ model: BrowserModel, to space: Int64? = nil) {
+        guard !model.isPrivate else { return }
+        let before = Paint.shared.theme
+        Paint.shared.follow(space: space ?? model.space)
+        if Paint.shared.theme != before { windows.forEach { $0.restyled() } }
     }
 
     func letTabsSleep(_ on: Bool) {

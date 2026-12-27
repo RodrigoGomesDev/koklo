@@ -9,10 +9,11 @@ struct SidebarView: View {
     @Local private var shift: CGFloat = 0
 
     var body: some View {
+        let look = Paint.shared.look
         VStack(spacing: 0) {
             SidebarHeader(model: model)
-            AddressPill(model: model).padding(.horizontal, Tela.lado.recuo)
-            if !model.isPrivate { Tiles(model: model).padding(.top, Tela.lado.recuo) }
+            if look.address { AddressPill(model: model).padding(.horizontal, Tela.lado.recuo) }
+            if !model.isPrivate { Tiles(model: model).padding(.top, look.address ? Tela.lado.recuo : 0) }
             SpaceLists(model: model)
                 .offset(x: shift)
                 .opacity(1 - Double(abs(shift) / Tela.lado.deslize) * 0.7)
@@ -21,7 +22,7 @@ struct SidebarView: View {
             LiveStack(model: model)
             SidebarFooter(model: model)
         }
-        .frame(width: Tela.lado.largura)
+        .frame(width: look.sidebar)
         .background(WindowDrag())
         .onChange(of: model.space) {
             guard !still else { return }
@@ -33,9 +34,13 @@ struct SidebarView: View {
 
 /// The fill of what is chosen in the sidebar. In the light the guide's selection color all but disappears on the
 /// sidebar's ground, so there the card color lifts it.
-private struct Chosen: ShapeStyle {
+struct Chosen: ShapeStyle {
+    // Held, so that a change of theme makes a different style.
+    let light = Cor.cartao
+    let dark = Cor.selecao
+
     func resolve(in environment: EnvironmentValues) -> Color {
-        environment.colorScheme == .dark ? Cor.selecao : Cor.cartao
+        environment.colorScheme == .dark ? dark : light
     }
 }
 
@@ -69,7 +74,7 @@ enum Dragged {
 }
 
 /// Where a tab or a pin may be let go. A line shows where it will land, or a ground that it goes inside.
-private struct DropSpot: ViewModifier {
+struct DropSpot: ViewModifier {
     enum Mark { case above, inside }
     let mark: Mark
     let action: (Dragged) -> Void
@@ -79,7 +84,7 @@ private struct DropSpot: ViewModifier {
         content
             .background {
                 if targeted && mark == .inside {
-                    RoundedRectangle(cornerRadius: Tela.lado.linhaCanto).fill(Cor.apertado)
+                    RoundedRectangle(cornerRadius: Paint.shared.rowCorner).fill(Cor.apertado)
                 }
             }
             .overlay(alignment: .top) {
@@ -98,7 +103,7 @@ private struct DropSpot: ViewModifier {
 }
 
 extension View {
-    fileprivate func takes(_ mark: DropSpot.Mark = .above, _ action: @escaping (Dragged) -> Void) -> some View {
+    func takes(_ mark: DropSpot.Mark = .above, _ action: @escaping (Dragged) -> Void) -> some View {
         modifier(DropSpot(mark: mark, action: action))
     }
 }
@@ -182,7 +187,7 @@ private struct AddressPill: View {
                 .accessibilityHidden(true)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Tela.lado.canto))
+        .clipShape(RoundedRectangle(cornerRadius: Paint.shared.corner))
         .hovering { hover = $0 }
     }
 
@@ -214,14 +219,17 @@ private struct Tiles: View {
                     .font(Fonts.font(12.5, 500))
                     .foregroundStyle(Cor.apoio)
                     .frame(maxWidth: .infinity)
-                    .frame(height: Tela.lado.azulejo)
+                    .frame(height: Paint.shared.tile)
                     .overlay {
-                        RoundedRectangle(cornerRadius: Tela.lado.canto)
+                        RoundedRectangle(cornerRadius: Paint.shared.corner)
                             .strokeBorder(Cor.divisoria, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     }
             } else {
+                // With few, they stretch; the most in a line is chosen in the settings.
+                let most = Paint.shared.look.tilesPerRow
                 let columns = Array(
-                    repeating: GridItem(.flexible(), spacing: Tela.lado.azulejoVao), count: max(3, min(4, tiles.count)))
+                    repeating: GridItem(.flexible(), spacing: Tela.lado.azulejoVao),
+                    count: min(most, max(min(3, most), tiles.count)))
                 LazyVGrid(columns: columns, spacing: Tela.lado.azulejoVao) {
                     ForEach(tiles) { pin in
                         Tile(model: model, pin: pin)
@@ -261,14 +269,14 @@ private struct Tile: View {
                 side: Tela.lado.azulejoIcone, size: 14
             )
             .frame(maxWidth: .infinity)
-            .frame(height: Tela.lado.azulejo)
+            .frame(height: Paint.shared.tile)
             .background(
                 hover ? AnyShapeStyle(Cor.aoPassar) : tab != nil ? AnyShapeStyle(Chosen()) : AnyShapeStyle(Cor.superficie),
-                in: RoundedRectangle(cornerRadius: Tela.lado.canto)
+                in: RoundedRectangle(cornerRadius: Paint.shared.corner)
             )
             .overlay {
                 if active {
-                    RoundedRectangle(cornerRadius: Tela.lado.canto).strokeBorder(Cor.apoio, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: Paint.shared.corner).strokeBorder(Cor.apoio, lineWidth: 1.5)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -458,7 +466,7 @@ private struct SpaceHeader: View {
     }
 }
 
-private struct SpaceMenu: View {
+struct SpaceMenu: View {
     let model: BrowserModel
     let space: Space
 
@@ -712,7 +720,7 @@ private struct IslandGroup: View {
         }
         .background(Cor.apertado.opacity(0.28))
         .overlay(alignment: .leading) { Rectangle().fill(Cor.foco).frame(width: 2) }
-        .clipShape(RoundedRectangle(cornerRadius: Tela.lado.linhaCanto))
+        .clipShape(RoundedRectangle(cornerRadius: Paint.shared.rowCorner))
     }
 
     private var card: some View {
@@ -793,10 +801,10 @@ private struct SideRow<Icon: View>: View {
         .foregroundStyle(active ? Cor.texto : dim ? Cor.apoio : Cor.texto.opacity(0.85))
         .padding(.leading, 10 + indent)
         .padding(.trailing, 6)
-        .frame(height: Tela.lado.linha)
+        .frame(height: Paint.shared.row)
         .background {
             if active || paired || hover {
-                RoundedRectangle(cornerRadius: Tela.lado.linhaCanto)
+                RoundedRectangle(cornerRadius: Paint.shared.rowCorner)
                     .fill(
                         active ? AnyShapeStyle(Chosen()) : AnyShapeStyle(paired ? Cor.superficie : Cor.aoPassar))
             }
@@ -832,86 +840,4 @@ private struct RenameField: View {
     }
 
     private func keep() { model.rename(what, to: text ?? initial) }
-}
-
-// MARK: - Bottom
-
-private struct SidebarFooter: View {
-    let model: BrowserModel
-
-    var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 2) {
-                ForEach(
-                    [
-                        ("text.alignleft", Panel.path), ("bookmark", .memory), ("bubble.left", .ask),
-                        ("star", .favorites), ("arrow.down.to.line", .downloads), ("archivebox", .archive),
-                        ("slider.horizontal.3", .settings),
-                    ], id: \.1
-                ) { symbol, panel in
-                    RoundButton(
-                        symbol: symbol, label: panel.label, side: Tela.lado.rodape, pointSize: Tela.lado.ponto,
-                        on: model.panel == panel
-                    ) { model.toggle(panel) }
-                }
-            }
-            if model.isPrivate {
-                Text("Janela privada")
-                    .font(Fonts.font(12.5, 600))
-                    .padding(.horizontal, 14)
-                    .frame(height: Tela.lado.espaco)
-                    .background(Cor.selecao, in: Capsule())
-            } else {
-                spaces
-            }
-        }
-        .padding(.top, 8)
-        .padding(.bottom, Tela.lado.recuo)
-    }
-
-    private var spaces: some View {
-        HStack(spacing: 4) {
-            ForEach(model.spaces) { space in
-                SpaceDot(model: model, space: space)
-            }
-            RoundButton(symbol: "plus", label: "Novo espaço", side: Tela.lado.espaco, pointSize: 11) {
-                model.addSpace()
-            }
-            .foregroundStyle(Cor.apoio)
-        }
-    }
-}
-
-private struct SpaceDot: View {
-    let model: BrowserModel
-    let space: Space
-    @Local private var hover = false
-
-    var body: some View {
-        let current = space.id == model.space
-        Button {
-            model.show(space: space.id)
-        } label: {
-            Image(systemName: space.symbol)
-                .font(.system(size: 12.5))
-                .foregroundStyle(current ? Cor.texto : Cor.apoio)
-                .opacity(current || hover ? 1 : 0.65)
-                .frame(width: Tela.lado.espaco, height: Tela.lado.espaco)
-                .background(
-                    current ? AnyShapeStyle(Chosen()) : AnyShapeStyle(hover ? Cor.aoPassar : .clear), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .hovering { hover = $0 }
-        .help(space.name)
-        .accessibilityLabel("Espaço \(space.name)")
-        .accessibilityAddTraits(current ? .isSelected : [])
-        .contextMenu { SpaceMenu(model: model, space: space) }
-        .takes(.inside) { dragged in
-            switch dragged {
-            case .tab(let id): model.send(id, to: space.id)
-            case .pin(let id): model.move(pin: id, to: space.id)
-            }
-        }
-    }
 }

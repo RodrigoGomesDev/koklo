@@ -85,7 +85,7 @@ private struct Card<Content: View>: View {
             .padding(.leading, 10)
             .padding(.trailing, 6)
             .padding(.vertical, Tela.vivo.recuo)
-            .background(Cor.superficie, in: RoundedRectangle(cornerRadius: Tela.lado.canto))
+            .background(Cor.superficie, in: RoundedRectangle(cornerRadius: Paint.shared.corner))
     }
 }
 

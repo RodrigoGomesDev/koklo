@@ -88,12 +88,15 @@ final class TabPage: NSObject {
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
         web.allowsMagnification = true
-        web.underPageBackgroundColor = NSColor(Cor.pagina)
+        restyle()
         watches = [
             watch(\.url), watch(\.title), watch(\.isLoading), watch(\.estimatedProgress), watch(\.canGoBack),
             watch(\.canGoForward),
         ]
     }
+
+    /// The color behind the page, which the theme gives.
+    func restyle() { web.underPageBackgroundColor = NSColor(Cor.pagina) }
 
     private func watch<Value>(_ property: KeyPath<WKWebView, Value>) -> NSKeyValueObservation {
         web.observe(property) { [weak self] _, _ in

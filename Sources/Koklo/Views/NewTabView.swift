@@ -3,22 +3,33 @@ import SwiftUI
 
 struct NewTabView: View {
     let model: BrowserModel
+    /// What was chosen for this page, and the theme it is drawn in. Both come from outside: a page that has just
+    /// been put on screen would miss a change made in that same instant, and the card around it does not.
+    let chosen: Look.NewTab
+    let theme: Theme
     @Local private var knock = SecretKnock()
     /// Said for a moment after the hidden search is turned on or off.
     @Local private var said: String?
     @Local private var allLater = false
 
     var body: some View {
+        let photo = chosen.ground == .photo ? Wallpaper.image(chosen.photo, in: model.app.folders.data) : nil
         GeometryReader { area in
             let day = model.isPrivate ? nil : today
             ScrollView {
                 VStack(spacing: 0) {
-                    Wordmark()
-                        .frame(height: Tela.novaAbaTela.logoAltura)
-                        .padding(.leading, Tela.novaAbaTela.logoRecuo)
-                        .contentShape(Rectangle())
-                        .onTapGesture { knocked() }
-                    search.padding(.top, Tela.novaAbaTela.buscaTopo)
+                    if chosen.logo {
+                        Wordmark()
+                            .frame(height: Tela.novaAbaTela.logoAltura)
+                            .padding(.leading, Tela.novaAbaTela.logoRecuo)
+                            .contentShape(Rectangle())
+                            .onTapGesture { knocked() }
+                    }
+                    if chosen.clock || chosen.greeting {
+                        Greeting(clock: chosen.clock, hello: chosen.greeting)
+                            .padding(.top, chosen.logo ? Tela.novaAbaTela.sitesTopo : 0)
+                    }
+                    search.padding(.top, chosen.logo || chosen.clock || chosen.greeting ? Tela.novaAbaTela.buscaTopo : 0)
                     if let said {
                         Text(said)
                             .font(Tipo.detalhe.font)
@@ -29,18 +40,34 @@ struct NewTabView: View {
                         CommandRows(model: model, state: model.field, inBar: false)
                             .padding(.top, Tela.comando.base)
                     } else if let day {
+                        if !chosen.note.isEmpty {
+                            Text(chosen.note)
+                                .font(Fonts.font(17, 500))
+                                .italic()
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, Tela.novaAbaTela.sitesTopo)
+                        }
                         kept(day)
                     } else {
                         privateNote.padding(.top, Tela.novaAbaTela.sitesTopo)
                     }
                 }
                 .frame(width: max(0, min(Tela.novaAbaTela.largura, area.size.width - 2 * Tela.novaAbaTela.margem)))
+                // Over a photo, what there is to read gets a ground of its own.
+                .background {
+                    if chosen.ground == .photo && photo != nil {
+                        RoundedRectangle(cornerRadius: Paint.shared.round(28))
+                            .fill(Cor.superficie.opacity(0.88))
+                            .padding(-Tela.novaAbaTela.margem)
+                    }
+                }
                 .padding(.top, top(in: area.size.height, day))
-                .padding(.bottom, Tela.novaAbaTela.margem)
+                .padding(.bottom, 2 * Tela.novaAbaTela.margem)
                 .frame(maxWidth: .infinity)
             }
         }
-        .background(Cor.superficie)
+        .background(NewTabGround(ground: chosen.ground, photo: photo, veil: chosen.veil))
     }
 
     /// Nothing on screen says it, on purpose: five clicks on the logo switch between the web engine and
@@ -124,18 +151,23 @@ struct NewTabView: View {
             sites: store.homeSites(kept: model.sidebarHidden),
             // A ninth would not fit in the row.
             room: store.pinned().count < 8,
-            stops: PathBuilder.stops(in: store.visits(from: start, to: now.addingTimeInterval(60))),
-            trails: Array(PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: start)).prefix(4)),
-            later: store.later())
+            stops: chosen.trail ? PathBuilder.stops(in: store.visits(from: start, to: now.addingTimeInterval(60))) : [],
+            trails: chosen.yesterday
+                ? Array(PathBuilder.trails(excluding: nil, in: store.visits(from: yesterday, to: start)).prefix(4)) : [],
+            later: chosen.later ? store.later() : [])
     }
 
     /// Where the page starts, so that what it holds sits a little above the middle of the window. It counts what
     /// is there before anything is typed, so the field does not move while the suggestions come and go.
     private func top(in height: CGFloat, _ day: Today?) -> CGFloat {
         let tela = Tela.novaAbaTela.self
-        var content = tela.logoAltura + tela.buscaTopo + Medida.buscaNovaAba.altura
-        content += tela.sitesTopo + Medida.circuloSite + tela.siteVao + 20
-        if let day, !day.stops.isEmpty { content += tela.rastroTopo + tela.rastroAltura + 60 }
+        var content = Medida.buscaNovaAba.altura
+        if chosen.logo { content += tela.logoAltura + tela.buscaTopo }
+        if chosen.clock { content += 96 }
+        if chosen.greeting { content += 56 }
+        if !chosen.note.isEmpty { content += tela.sitesTopo + 24 }
+        if chosen.sites { content += tela.sitesTopo + Medida.circuloSite + tela.siteVao + 20 }
+        if chosen.trail, let day, !day.stops.isEmpty { content += tela.rastroTopo + tela.rastroAltura + 60 }
         if let day, day.cardRows > 0 {
             content += tela.cartoesTopo + CGFloat(day.cardRows) * tela.cartaoLinha + 60
         }
@@ -143,7 +175,7 @@ struct NewTabView: View {
     }
 
     @ViewBuilder private func kept(_ day: Today) -> some View {
-        sites(day).padding(.top, Tela.novaAbaTela.sitesTopo)
+        if chosen.sites { sites(day).padding(.top, Tela.novaAbaTela.sitesTopo) }
         if !day.stops.isEmpty {
             Card(title: "Seu rastro de hoje") {
                 DayTrail(stops: day.stops) { model.go($0.url) }
@@ -229,6 +261,41 @@ struct NewTabView: View {
     private func drop(_ item: Later) {
         try? model.app.store.removeLater(item.url)
         model.app.changed()
+    }
+}
+
+/// The time, large, and a good morning with the date.
+private struct Greeting: View {
+    let clock: Bool
+    let hello: Bool
+
+    var body: some View {
+        TimelineView(.everyMinute) { timeline in
+            let now = timeline.date
+            VStack(spacing: 2) {
+                if clock {
+                    Text(PathText.clock(now, calendar: .current))
+                        .font(Fonts.font(68, 300))
+                        .monospacedDigit()
+                }
+                if hello {
+                    Text(Self.words(now))
+                        .font(Fonts.font(22, 650))
+                    Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "pt_BR"))))
+                        .font(Tipo.detalhe.font)
+                        .foregroundStyle(Cor.apoio)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private static func words(_ date: Date) -> String {
+        switch Calendar.current.component(.hour, from: date) {
+        case 5..<12: "Bom dia"
+        case 12..<18: "Boa tarde"
+        default: "Boa noite"
+        }
     }
 }
 
@@ -329,7 +396,7 @@ private struct Card<Content: View>: View {
         }
         .padding(Tela.novaAbaTela.cartaoRecuo)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Cor.cartao, in: RoundedRectangle(cornerRadius: Tela.novaAbaTela.cartaoCanto, style: .circular))
+        .background(Cor.cartao, in: RoundedRectangle(cornerRadius: Paint.shared.round(Tela.novaAbaTela.cartaoCanto), style: .circular))
     }
 }
 

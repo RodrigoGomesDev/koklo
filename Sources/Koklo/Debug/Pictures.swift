@@ -216,6 +216,139 @@
             tabs.close(playing)
         }
 
+        /// The settings, some themes and the other ways of arranging the window.
+        private func looks(_ window: BrowserWindow) async {
+            let tabs = window.model
+            for page in Central.allCases {
+                tabs.openCentral(page)
+                await shot("ajustes-\(page.rawValue)", window)
+            }
+            tabs.openCentral(.themes)
+            browser.restyle { look in
+                look.custom = [
+                    Theme(
+                        "meu", "Meu tema 1", Theme.mine, hue: 300, tint: 0.8, accent: 45, punch: 0.9, wash: [330, 250],
+                        washStrength: 0.8)
+                ]
+                look.theme = "meu"
+                look.footer = ["memory", "downloads"]
+            }
+            await shot("tema-meu", window)
+            await shot("tema-meu-estreita", window, size: CGSize(width: 900, height: 680))
+            // Tall enough to show what comes below the themes.
+            await shot("tema-editor", window, size: CGSize(width: 1440, height: 1900))
+            tabs.closeCentral()
+            for id in ["aurora", "vapor", "ipe", "terminal"] {
+                browser.restyle { $0.theme = id }
+                await shot("tema-\(id)", window)
+            }
+            browser.restyle { look in
+                look.theme = "caju"
+                look.side = .right
+                look.density = .compact
+                look.corners = .square
+                look.margin = 0
+                look.face = .serif
+                look.grain = 0.6
+                look.tilesPerRow = 6
+            }
+            tabs.toggle(.path)
+            await shot("formas-direita", window)
+            tabs.panel = nil
+            browser.restyle { look in
+                look = Look()
+                look.theme = "goiaba"
+                look.density = .roomy
+                look.corners = .round
+                look.margin = 16
+                look.face = .rounded
+                look.sidebar = 300
+            }
+            await shot("formas-folgadas", window)
+
+            browser.restyle { look in
+                look = Look()
+                look.theme = "aurora"
+                look.glass = true
+                look.grain = 0.4
+            }
+            await shot("vidro", window)
+            tabs.libraryOpen = true
+            await popover(of: window, to: "biblioteca")
+            tabs.libraryOpen = false
+
+            tabs.newTab()
+            browser.restyle { look in
+                look = Look()
+                look.theme = "mare"
+                look.newTab.ground = .waves
+                look.newTab.clock = true
+                look.newTab.greeting = true
+                look.newTab.note = "Devagar também se chega."
+            }
+            await shot("nova-aba-ondas", window)
+            browser.restyle { look in
+                look.theme = "acai"
+                look.newTab.ground = .shells
+                look.newTab.logo = false
+                look.newTab.trail = false
+            }
+            await shot("nova-aba-caracois", window)
+            drawPhoto()
+            browser.restyle { look in
+                look = Look()
+                look.newTab.ground = .photo
+                look.newTab.photo = "serra.png"
+                look.newTab.clock = true
+            }
+            await shot("nova-aba-foto", window)
+            browser.restyle { $0 = Look() }
+            tabs.close(tabs.strip.activeID)
+        }
+
+        /// The little window that opens over the sidebar, pictured by itself.
+        private func popover(of window: NSWindow, to name: String) async {
+            await Snapshot.pause(900)
+            guard let found = NSApp.windows.first(where: { $0 !== window && $0.isVisible && $0.parent === window }) else {
+                print(name, "não abriu")
+                return
+            }
+            do {
+                try await capture(found, to: folder.appending(path: "\(name).png"))
+                print("\(name).png")
+            } catch {
+                print(name, "failed:", error.localizedDescription)
+            }
+        }
+
+        /// A picture to stand in for a photo of one's own.
+        private func drawPhoto() {
+            let size = NSSize(width: 1600, height: 1000)
+            let image = NSImage(size: size, flipped: false) { rect in
+                NSGradient(colors: [.systemOrange, .systemPink, .systemIndigo])?.draw(in: rect, angle: 90)
+                for (index, color) in [NSColor.systemPurple, .systemBlue, .black].enumerated() {
+                    color.withAlphaComponent(0.75).setFill()
+                    let hill = NSBezierPath()
+                    let base = CGFloat(420 - index * 130)
+                    hill.move(to: NSPoint(x: 0, y: 0))
+                    hill.line(to: NSPoint(x: 0, y: base))
+                    for x in stride(from: CGFloat(0), through: 1600, by: 200) {
+                        hill.line(to: NSPoint(x: x + 100, y: base + (Int(x / 200) % 2 == index % 2 ? 160 : 30)))
+                    }
+                    hill.line(to: NSPoint(x: 1600, y: 0))
+                    hill.fill()
+                }
+                return true
+            }
+            let folder = Wallpaper.folder(in: browser.folders.data)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            if let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(
+                using: .png, properties: [:])
+            {
+                try? png.write(to: folder.appending(path: "serra.png"))
+            }
+        }
+
         // MARK: - Pictures
 
         private func loaded(_ model: BrowserModel) async {
@@ -390,11 +523,11 @@
             print("resposta:", tabs.questions.last?.answer?.text ?? "sem resposta")
             await shot("perguntar", main)
 
-            for (panel, name) in [(Panel.favorites, "favoritos"), (.downloads, "baixados"), (.settings, "ajustes")] {
+            for (panel, name) in [(Panel.favorites, "favoritos"), (.downloads, "baixados")] {
                 tabs.toggle(panel)
                 await shot(name, main)
             }
-            tabs.toggle(.settings)
+            tabs.toggle(.downloads)
 
             if browser.searchbr != nil {
                 tabs.search(.searchbr, "travessia petrópolis")
@@ -449,6 +582,7 @@
             }
 
             await live(main)
+            await looks(main)
 
             tabs.toggleSidebar()
             await shot("barra-escondida", main)

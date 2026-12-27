@@ -53,6 +53,8 @@ Hanken Grotesk, licença OFL, pesos de 400 a 650. Menus do Mac: fonte do sistema
 - Página: cartão com canto 12, a 8 da borda. Em tela dividida, dois cartões, o ativo com traço.
 - Item escolhido na barra lateral: Seleção no escuro, Cartão no claro.
 - O que está acontecendo (som de outra aba, arquivo baixando): cartões em Superfície acima do rodapé, canto 12.
+- Rodapé: o botão do que foi guardado, os espaços no meio e a engrenagem dos ajustes.
+- Ajustes: uma central só, no lugar da página, com a barra lateral à vista.
 - Contador de não lidos: selo de 16, na cor do Texto, no canto do ícone fixado ou no fim da linha.
 - Painel: 324 (Caminho, Perguntar) ou 420 (Memória).
 - Linha de lista: 60 de altura, canto 16, recuo de 14.
@@ -83,7 +85,7 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 
 SF Symbols, peso regular, 20 px na barra lateral e 17 px na barra de endereço.
 
-Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favoritos `star`, Baixados `arrow.down.to.line`, Ajustes `slider.horizontal.3`, Voltar `chevron.left`, Avançar `chevron.right`, Recarregar `arrow.clockwise`, Buscar `magnifyingglass`, Site seguro `lock`, Nova aba `plus`, Fechar `xmark`, Arquivo `doc`.
+Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favoritos `star`, Baixados `arrow.down.to.line`, Arquivadas `archivebox`, Guardados `square.grid.2x2`, Ajustes `gearshape`, Voltar `chevron.left`, Avançar `chevron.right`, Recarregar `arrow.clockwise`, Buscar `magnifyingglass`, Site seguro `lock`, Nova aba `plus`, Fechar `xmark`, Arquivo `doc`.
 
 ## Estados
 
@@ -120,6 +122,7 @@ Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favorito
 | ⌘S | Barra lateral | ⌥⌘T | Nova aba ao lado |
 | ⇧⌘P | Fixar a aba | ⇧⌘K | Limpar as abas de hoje |
 | ⌃1 a ⌃9 | Ir para um espaço | ⌥⌘← e ⌥⌘→ | Espaço anterior e próximo |
+| ⌘, | Ajustes | ⇧⌘, | Temas |
 
 Na barra de comando: setas andam, Retorno abre, ⌘Retorno abre em outra aba, ⌘1 busca no searchbr, ⌘2 busca fora, Esc fecha.
 
@@ -130,9 +133,15 @@ Na barra de comando: setas andam, Retorno abre, ⌘Retorno abre em outra aba, �
 - Com "Aumentar contraste", Apoio usa a cor de Texto.
 - A interface cresce até 130% sem cortar títulos de painel.
 
+## Personalização
+
+- O que este guia descreve é o tema Koklo, o de fábrica. Temas, formas, letra e fundo da nova aba são escolha de quem usa.
+- Em qualquer tema o texto continua legível: a claridade de cada papel é fixa, só o matiz muda.
+- Granulado, vidro e foto nascem desligados.
+
 ## No Mac
 
-- Base lisa, sem vidro. Material do sistema só na barra de comando.
+- Base lisa, sem vidro (o vidro só se a pessoa ligar). Material do sistema só na barra de comando.
 - Abas, painéis e listas em AppKit ou SwiftUI. Caracol em CAShapeLayer, com `strokeEnd`.
 - Ícone do app: use `logo/icone-claro-sem-mascara.svg` e `icone-escuro-sem-mascara.svg`, ou a camada `icone-camada-caracol.svg` no Icon Composer. O sistema aplica o recorte.
 - A fonte em `fonte/` tem só letras latinas. Cobre o português.

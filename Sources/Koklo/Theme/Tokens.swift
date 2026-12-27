@@ -2,25 +2,25 @@
 import SwiftUI
 
 nonisolated enum Cor {
-    static let aoPassar = Color.dynamic(0xEAEDEF, 0x243148)
-    static let apertado = Color.dynamic(0xCCD4DD, 0x3A4C68)
-    static let apoio = Color.dynamic(0x415A77, 0xAEBAC8, increased: (0x0D1B2A, 0xE0E1DD))
-    static let ativo = Color.dynamic(0x1B263B, 0x778DA9)
-    static let ativoAoPassar = Color.dynamic(0x415A77, 0x93A6BF)
-    static let campo = Color.dynamic(0xE8E9E6, 0x121F31)
-    static let cartao = Color.dynamic(0xFFFFFF, 0x25334B)
-    static let circuloSite = Color.dynamic(0xCCD4DD, 0x3A4C68)
-    static let divisoria = Color.dynamic(0xC3C8CC, 0x33435C)
-    static let faixa = Color.dynamic(0xE0E1DD, 0x0D1B2A)
-    static let foco = Color.dynamic(0x778DA9, 0x778DA9)
-    static let marcaTexto = Color.dynamic(0xCBD6E2, 0x3F5778)
-    static let pagina = Color.dynamic(0xFFFFFF, 0x111A27)
-    static let selecao = Color.dynamic(0xDEE4EA, 0x2C3B54)
-    static let sobreAtivo = Color.dynamic(0xE0E1DD, 0x0D1B2A)
-    static let superficie = Color.dynamic(0xF6F6F4, 0x1B263B)
-    static let texto = Color.dynamic(0x0D1B2A, 0xE0E1DD)
+    static var aoPassar: Color { Paint.shared.color(.aoPassar) }
+    static var apertado: Color { Paint.shared.color(.apertado) }
+    static var apoio: Color { Paint.shared.color(.apoio) }
+    static var ativo: Color { Paint.shared.color(.ativo) }
+    static var ativoAoPassar: Color { Paint.shared.color(.ativoAoPassar) }
+    static var campo: Color { Paint.shared.color(.campo) }
+    static var cartao: Color { Paint.shared.color(.cartao) }
+    static var circuloSite: Color { Paint.shared.color(.circuloSite) }
+    static var divisoria: Color { Paint.shared.color(.divisoria) }
+    static var faixa: Color { Paint.shared.color(.faixa) }
+    static var foco: Color { Paint.shared.color(.foco) }
+    static var marcaTexto: Color { Paint.shared.color(.marcaTexto) }
+    static var pagina: Color { Paint.shared.color(.pagina) }
+    static var selecao: Color { Paint.shared.color(.selecao) }
+    static var sobreAtivo: Color { Paint.shared.color(.sobreAtivo) }
+    static var superficie: Color { Paint.shared.color(.superficie) }
+    static var texto: Color { Paint.shared.color(.texto) }
 
-    /// The same colors as text, for the app's own web pages.
+    /// The guide's colors as text, light and dark.
     static let hex: [String: (String, String)] = [
         "aoPassar": ("#EAEDEF", "#243148"),
         "apertado": ("#CCD4DD", "#3A4C68"),

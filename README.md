@@ -5,10 +5,18 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 
 ![The window: a sidebar with tiles, pinned pages, a folder and today's tabs, two of them grouped as an island](docs/janela.png)
 
+![The settings on the themes page: the ready themes and the wheel that makes one's own](docs/temas.png)
+
 ## What it does
 
 - **Sidebar:** tabs standing up. At the top, the tiles you keep in every space; under them the pinned pages and
-  folders of the space; then today's tabs. Drag to arrange, double-click to rename, `⌘S` to put it away.
+  folders of the space; then today's tabs. Drag to arrange, double-click to rename, `⌘S` to put it away. At the
+  foot, one button for everything kept, the spaces and the settings.
+- **Themes:** some thirty ready ones, light or dark, or your own from a color wheel (or drawn by chance), and one
+  per space if you like. In any of them the lightness of each color is fixed, so the words stay readable.
+- **Shapes:** the sidebar on either side and as wide as you want, row height, corners, the frame around the page,
+  letters and their size, grain or glass.
+- **Settings in one place:** `⌘,` or the gear, over the page with the sidebar still in sight.
 - **What is going on:** above the bottom of the sidebar, what sounds in another tab (with pause and mute) and
   what is being downloaded. Mail and messages kept at the top or pinned show how much is waiting, read from the
   title the site itself writes, and stay open for that unless the switch in the settings is off.
@@ -19,7 +27,8 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 - **Path:** how you got to the page in a tab (a search, a page from its results, a link from there), drawn as a
   tree with its side ways, day by day.
 - **New tab:** the sites you open most, today's way, the searches to pick up from yesterday and the pages left for
-  later, with how long they take to read.
+  later, with how long they take to read. Its ground (a photo of yours too), a clock, a greeting and a note are
+  yours to choose, as is what shows.
 - **Islands:** neighbouring tabs that came out of the same search are joined, to keep for later or close at once.
 - **Sleeping tabs:** a tab left alone for ten minutes, or sooner when the Mac runs short of memory, gives its
   memory back and loads again when chosen. One on screen, loading, making sound, using camera or microphone,
@@ -54,6 +63,7 @@ Web searches go to the engine you chose, as in any browser.
 | `⌥⌘T` `⌃⌘W` | open beside this page, end the split |
 | `⌃Tab` `⌘1` to `⌘9` | move between tabs, pinned ones first |
 | `⌘S` | hide or show the sidebar |
+| `⌘,` `⇧⌘,` | settings, themes |
 | `⇧⌘P` `⇧⌘K` | pin the tab, clear today's tabs |
 | `⌃1` to `⌃9`, `⌥⌘←` `⌥⌘→` | change space |
 | `⌘L` | the address and command field |

@@ -49,14 +49,13 @@ var out = [
 let colors = tokens["cores"] as! [String: Any]
 let light = colors["claro"] as! [String: Any]
 let dark = colors["escuro"] as! [String: Any]
+// The colors on screen are the theme's: `Paint` holds them. The guide's own are the theme called "koklo".
 out.append("nonisolated enum Cor {")
 for key in light.keys.sorted() {
-    // With "Increase contrast" on, the supporting color becomes the text color.
-    let increased = key == "apoio" ? ", increased: (\(hex(light["texto"]!)), \(hex(dark["texto"]!)))" : ""
-    out.append("    static let \(key) = Color.dynamic(\(hex(light[key]!)), \(hex(dark[key]!))\(increased))")
+    out.append("    static var \(key): Color { Paint.shared.color(.\(key)) }")
 }
 out.append("")
-out.append("    /// The same colors as text, for the app's own web pages.")
+out.append("    /// The guide's colors as text, light and dark.")
 out.append("    static let hex: [String: (String, String)] = [")
 for key in light.keys.sorted() {
     out.append("        \"\(key)\": (\"\(light[key] as! String)\", \"\(dark[key] as! String)\"),")

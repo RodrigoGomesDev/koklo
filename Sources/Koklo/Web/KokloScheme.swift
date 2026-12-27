@@ -75,7 +75,7 @@ final class KokloScheme: NSObject, WKURLSchemeHandler {
     private static var colors: ResultsPage.Colors {
         let names = ["pagina", "texto", "apoio", "superficie", "selecao", "circuloSite"]
         return ResultsPage.Colors(
-            values: Dictionary(uniqueKeysWithValues: names.map { ($0, (Cor.hex[$0]!.0, Cor.hex[$0]!.1)) }))
+            values: Dictionary(uniqueKeysWithValues: names.map { ($0, Paint.shared.hex(Role(rawValue: $0)!)) }))
     }
 
     private func send(_ data: Data, type: String, to task: any WKURLSchemeTask) {
