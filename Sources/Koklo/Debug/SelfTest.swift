@@ -316,6 +316,7 @@
 
             await keys(again)
             await looks(again)
+            await ownThings(base)
             return finish()
         }
 
@@ -750,6 +751,55 @@
             model.toggle(.favorites)
             check("e fecha", model.panel == nil)
             browser.restyle { $0 = Look() }
+        }
+
+        private func ownThings(_ base: URL) async {
+            print("# o que mudou, espiar e casco")
+            let model = browser.windows.first { !$0.isPrivate && $0.window?.isVisible == true }
+            guard let model else { return check("há uma janela para testar", false) }
+            let guide = base.appending(path: "mudou")
+            TestSite.changed = false
+            model.go(guide)
+            _ = await loaded(model, "/mudou")
+            _ = await Snapshot.wait {
+                model.activePage?.tick(secondsToRead: 1)
+                return browser.store.rememberedPage(guide) != nil
+            }
+            check("a página lida é guardada", browser.store.paragraphs(of: guide).count >= 4)
+            check("a primeira visita não avisa nada", model.activePage?.news == nil)
+            model.go(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            try? browser.store.db.run("UPDATE pages SET last_read = last_read - 172800")
+            TestSite.changed = true
+            model.go(guide)
+            _ = await loaded(model, "/mudou")
+            let told = await Snapshot.wait { model.activePage?.news != nil }
+            check("voltar a uma página que mudou avisa o trecho novo", told && model.activePage?.news?.texts.count == 1)
+            model.activePage?.showNews()
+            check("e leva até ele", model.activePage?.news?.at == 0)
+
+            guard let page = model.activePage else { return check("há uma página para espiar dela", false) }
+            let tabs = model.strip.tabs.count
+            let steps = visits().count
+            let other = base.appending(path: "c")
+            model.peek(other, from: page)
+            let seen = await Snapshot.wait { model.peek?.page.web.url?.path == "/c" && model.peek?.page.isLoading == false }
+            check("espiar não abre aba nem entra no rastro", seen && model.strip.tabs.count == tabs && visits().count == steps)
+            model.closePeek()
+            check("fechar a espiada deixa tudo como estava", model.peek == nil && model.activePage === page)
+            model.peek(other, from: page)
+            _ = await Snapshot.wait { model.peek?.page.isLoading == false }
+            let peeked = model.peek?.page
+            model.keepPeek()
+            check(
+                "abrir em aba aproveita a página já carregada",
+                model.strip.tabs.count == tabs + 1 && model.activePage === peeked)
+            check("e aí ela entra no rastro", visits().count == steps + 1)
+
+            model.hide(true)
+            check("o casco esconde", model.hidden)
+            model.hide(false)
+            check("e devolve", !model.hidden && model.activePage === peeked)
         }
 
         private func finish() -> Bool {

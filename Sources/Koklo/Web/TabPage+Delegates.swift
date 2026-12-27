@@ -22,6 +22,13 @@ extension TabPage: WKNavigationDelegate {
             return .cancel
         }
         if action.shouldPerformDownload { return .download }
+        // Option and a click peek at the page without leaving this one.
+        if action.navigationType == .linkActivated, action.modifierFlags.contains(.option),
+            !action.modifierFlags.contains(.command), ["http", "https"].contains(scheme)
+        {
+            model?.peek(address, from: self)
+            return .cancel
+        }
         // The last word wins: a form that redirects ends on a page that can simply be loaded again.
         if mainFrame { sending = action.request.httpMethod == "POST" }
         if action.navigationType == .linkActivated, action.modifierFlags.contains(.command) {

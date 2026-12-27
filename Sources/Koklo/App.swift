@@ -153,6 +153,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func newTabBeside(_ sender: Any?) { front?.summon(beside: true) }
     @objc func endSplit(_ sender: Any?) { front?.endSplit() }
     @objc func toggleSidebar(_ sender: Any?) { front?.toggleSidebar() }
+
+    /// Every window at once: one left showing would give the others away.
+    @objc func toggleShell(_ sender: Any?) {
+        let on = !(front?.hidden ?? false)
+        browser.windows.forEach { $0.hide(on) }
+    }
     @objc func pinTab(_ sender: Any?) {
         if let model = front { model.keep(model.strip.activeID, in: model.space) }
     }
@@ -175,7 +181,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             key.performClose(sender)
         } else if let model = front {
             // Over the page, the settings are what there is to close.
-            if model.central != nil { model.closeCentral() } else { model.close(model.strip.activeID) }
+            if model.peek != nil {
+                model.closePeek()
+            } else if model.central != nil {
+                model.closeCentral()
+            } else {
+                model.close(model.strip.activeID)
+            }
         }
     }
 
@@ -300,6 +312,7 @@ enum MainMenu {
                     .separator(),
                     item("Barra Lateral", #selector(AppDelegate.toggleSidebar(_:)), "s"),
                     item("Desfazer a Divisão", #selector(AppDelegate.endSplit(_:)), "w", [.command, .control]),
+                    item("Recolher no Casco", #selector(AppDelegate.toggleShell(_:)), "e", [.command, .shift]),
                     .separator(),
                     item("Recarregar", #selector(AppDelegate.reloadPage(_:)), "r"),
                     item("Parar", #selector(AppDelegate.stopPage(_:)), "."),

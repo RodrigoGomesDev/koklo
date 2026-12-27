@@ -13,6 +13,14 @@ struct Sound: Equatable {
     var controllable = true
 }
 
+/// What changed in a page since it was last read, and which of it was shown.
+struct News: Equatable {
+    var texts: [String]
+    var since: Date
+    /// The last one gone to, none at first.
+    var at: Int?
+}
+
 /// One tab's web view and what it is doing.
 @MainActor @Observable
 final class TabPage: NSObject {
@@ -44,6 +52,11 @@ final class TabPage: NSObject {
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     var failure: Failure?
+    var news: News?
+    /// The title the page gives itself, for views that follow it.
+    private(set) var heading = ""
+    /// What was kept of the page on screen before this visit, to compare with.
+    @ObservationIgnored private var before: (texts: [String], since: Date)?
     /// The record of the page on screen, in the Path.
     private(set) var visit: Int64?
 
@@ -108,6 +121,7 @@ final class TabPage: NSObject {
     private func sync() {
         if isLoading != web.isLoading { isLoading = web.isLoading }
         progress = web.estimatedProgress
+        if heading != web.title ?? "" { heading = web.title ?? "" }
         canGoBack = web.canGoBack
         canGoForward = web.canGoForward
         // In-page changes are recorded in `moved`; here the address bar just follows.
@@ -326,6 +340,8 @@ final class TabPage: NSObject {
         unwrittenMemory = 0
         scrolled = 0
         kept = nil
+        news = nil
+        before = nil
     }
 
     private var onScreen: Bool {
@@ -405,14 +421,59 @@ final class TabPage: NSObject {
         typed = false
         posted = sending
         sending = false
+        recall(address)
         record(address, as: arrival)
         arrival = .other
         model?.arrived(self)
         model?.tabChanged(self)
     }
 
+    /// Holds what was read here before, unless that was a moment ago. It has to happen on arrival: reading the
+    /// page again writes over it.
+    private func recall(_ address: URL) {
+        guard let model, !model.isPrivate, !behind, let page = model.app.store.rememberedPage(address),
+            Date().timeIntervalSince(page.lastRead) > 3600
+        else { return }
+        before = (model.app.store.paragraphs(of: address), page.lastRead)
+    }
+
+    private func compare(_ address: URL) async {
+        guard let held = before else { return }
+        // Pages that fill themselves need a moment.
+        try? await Task.sleep(for: .seconds(1.5))
+        let result = try? await web.callAsyncJavaScript(Scripts.text, contentWorld: Scripts.world)
+        guard let paragraphs = result as? [String], web.url == address, before?.since == held.since else { return }
+        let fresh = Changes.new(since: held.texts, now: paragraphs)
+        news = fresh.isEmpty ? nil : News(texts: fresh, since: held.since)
+    }
+
+    /// Goes to the next new paragraph.
+    func showNews() {
+        guard var news else { return }
+        let next = ((news.at ?? -1) + 1) % news.texts.count
+        news.at = next
+        self.news = news
+        Task {
+            _ = try? await web.callAsyncJavaScript(
+                Scripts.show, arguments: ["sentence": news.texts[next], "words": [String]()],
+                contentWorld: Scripts.world)
+        }
+    }
+
+    /// A page that was only peeked at becomes a tab: from here it is a step of the way.
+    func join(from parent: Int64?) {
+        behind = false
+        visit = parent
+        guard let address = web.url else { return }
+        record(address, as: .link)
+        if let visit, let title = web.title, !title.isEmpty, model?.isPrivate == false {
+            try? model?.app.store.setVisitTitle(visit, title)
+        }
+    }
+
     func finished() {
         guard let address = web.url else { return }
+        Task { await compare(address) }
         if let visit, let title = web.title, !title.isEmpty, model?.isPrivate == false {
             try? model?.app.store.setVisitTitle(visit, title)
             model?.app.changed()

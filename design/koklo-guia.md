@@ -90,6 +90,12 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 - Os cartões da janela (página, nova aba, painel, ajustes) têm o mesmo traço de 1 px.
 - Painel: divisória abaixo do título. Ajustes: abaixo do título da página e acima de cada seção; o texto de tudo começa na mesma vertical.
 
+## Só do Koklo
+
+- O que mudou: aviso em cápsula no pé da página, com o caracol, quantos trechos são novos e há quanto tempo você leu. Só aparece quando menos da metade da página é nova.
+- Espiar: cartão sobre a página escurecida, com título, site, "você já leu" e "Abrir em aba".
+- Casco: só o caracol e a hora, sobre a cor da Página.
+
 ## Ícones
 
 SF Symbols, peso regular, 20 px na barra lateral e 17 px na barra de endereço.

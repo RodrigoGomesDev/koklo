@@ -306,6 +306,22 @@
             tabs.close(tabs.strip.activeID)
         }
 
+        /// What only Koklo does: news in a page read before, the peek and the shell.
+        private func ownThings(_ window: BrowserWindow) async {
+            let tabs = window.model
+            guard let page = tabs.activePage else { return }
+            page.news = News(texts: travessiaText, since: now.addingTimeInterval(-5 * 86_400))
+            await shot("o-que-mudou", window)
+            page.news = nil
+            tabs.peek(travessia, from: page)
+            await Snapshot.pause(900)
+            await shot("espiar", window)
+            tabs.closePeek()
+            tabs.hide(true)
+            await shot("casco", window)
+            tabs.hide(false)
+        }
+
         /// The little window that opens over the sidebar, pictured by itself.
         private func popover(of window: NSWindow, to name: String) async {
             await Snapshot.pause(900)
@@ -583,6 +599,7 @@
 
             await live(main)
             await looks(main)
+            await ownThings(main)
 
             tabs.toggleSidebar()
             await shot("barra-escondida", main)

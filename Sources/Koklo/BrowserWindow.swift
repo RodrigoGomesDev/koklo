@@ -104,6 +104,13 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
                 }
                 view = found.superview
             }
+        case .keyDown where event.keyCode == 53 && model.peek != nil && !model.hidden:
+            model.closePeek()
+            return
+        // Command and Return keep the peek as a tab.
+        case .keyDown where event.keyCode == 36 && model.peek != nil && event.modifierFlags.contains(.command):
+            model.keepPeek()
+            return
         // Esc leaves the settings, unless something is being typed in them.
         case .keyDown where event.keyCode == 53 && model.central != nil && !(firstResponder is NSTextView):
             model.closeCentral()

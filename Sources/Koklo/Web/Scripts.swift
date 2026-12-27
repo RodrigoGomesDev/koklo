@@ -62,6 +62,12 @@ import WebKit
         // and a mark made only of short words is dropped when longer ones were searched.
         const onlyShort = !words.some((w) => w.length > 2);
         const ranges = [];
+        // No words to look for: the whole paragraph is what was asked.
+        if (!words.length) {
+          const all = new Range();
+          all.selectNodeContents(found);
+          ranges.push(all);
+        }
         const walker = document.createTreeWalker(found, NodeFilter.SHOW_TEXT);
         while (walker.nextNode()) {
           const node = walker.currentNode;

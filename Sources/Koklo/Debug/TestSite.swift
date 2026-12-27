@@ -66,6 +66,20 @@
             return wav + Data(repeating: 128, count: samples)
         }()
 
+        /// Set by the self test between two visits, so the page has something new.
+        nonisolated(unsafe) static var changed = false
+
+        private static func guide(_ more: Bool) -> String {
+            var lines = [
+                "O parque protege um trecho de Mata Atlântica na Serra do Mar.",
+                "A trilha entra nos campos de altitude e o mato baixo deixa ver a serra.",
+                "O abrigo do Açu fica cheio cedo nos fins de semana de inverno.",
+                "Leve água para o começo do segundo dia de caminhada pela serra.",
+            ]
+            if more { lines.append("A travessia passou a exigir agendamento pelo site do parque.") }
+            return "<article><h1>Guia do parque</h1>" + lines.map { "<p>\($0)</p>" }.joined() + "</article>"
+        }
+
         private static func reply(_ path: String) -> Data {
             let filler = (1...40).map { "<p>Parágrafo de enchimento número \($0), só para a página ter rolagem.</p>" }
                 .joined()
@@ -88,6 +102,8 @@
                 return page(
                     "Travessia em três dias",
                     "<article><h1>Travessia em três dias</h1><p>O segundo dia cruza a Pedra do Sino.</p></article>")
+            case "/mudou":
+                return page("Guia do parque", guide(changed))
             case "/c":
                 return page("Outra página", "<article><h1>Outra página</h1><p>Aberta em outra aba.</p></article>")
             case "/redirect":

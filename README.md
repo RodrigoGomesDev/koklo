@@ -26,6 +26,11 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
   from "Arquivadas". What you pin stays.
 - **Path:** how you got to the page in a tab (a search, a page from its results, a link from there), drawn as a
   tree with its side ways, day by day.
+- **What changed:** come back to a page you read before and it says how many paragraphs are new, and takes you to
+  each. It compares on the Mac, with what its own memory kept.
+- **Peek:** `option` and a click on a link opens it over the page, and says if you have read it already. `Esc`
+  lets it go, `⌘↩` keeps it as a tab. A page only peeked at stays out of the memory and the path.
+- **Into the shell:** `⇧⌘E` puts everything behind a clock and stops every sound and video. Again brings it back.
 - **New tab:** the sites you open most, today's way, the searches to pick up from yesterday and the pages left for
   later, with how long they take to read. Its ground (a photo of yours too), a clock, a greeting and a note are
   yours to choose, as is what shows.
@@ -63,6 +68,8 @@ Web searches go to the engine you chose, as in any browser.
 | `⌥⌘T` `⌃⌘W` | open beside this page, end the split |
 | `⌃Tab` `⌘1` to `⌘9` | move between tabs, pinned ones first |
 | `⌘S` | hide or show the sidebar |
+| `option` click | peek at a link |
+| `⇧⌘E` | into the shell and back |
 | `⌘,` `⇧⌘,` | settings, themes |
 | `⇧⌘P` `⇧⌘K` | pin the tab, clear today's tabs |
 | `⌃1` to `⌃9`, `⌥⌘←` `⌥⌘→` | change space |

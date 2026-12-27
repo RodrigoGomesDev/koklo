@@ -134,9 +134,20 @@ final class BrowserModel {
     private(set) var notice: String?
     /// What each tab is playing, or had paused from the sidebar.
     private(set) var sounds: [UUID: Sound] = [:]
+    /// A page looked at over this one, which is no tab yet.
+    private(set) var peek: Peek?
+    /// Everything is put away behind a plain face.
+    private(set) var hidden = false
     /// Those tabs, the one that started last first.
     private var heard: [UUID] = []
     @ObservationIgnored private var listening = false
+
+    struct Peek {
+        var page: TabPage
+        /// The step of the way it was asked from.
+        var parent: Int64?
+        var from: UUID
+    }
 
     struct Nap {
         /// The step of the way it was on.
@@ -304,6 +315,7 @@ final class BrowserModel {
     }
 
     func select(_ id: UUID) {
+        closePeek()
         guard let home = home(of: id) else { return }
         if home != space { show(space: home) }
         touch()
@@ -321,6 +333,7 @@ final class BrowserModel {
 
     /// A blank tab, showing the new tab page.
     func newTab() {
+        closePeek()
         command = nil
         central = nil
         field = CommandState()
@@ -335,6 +348,7 @@ final class BrowserModel {
 
     /// Command-T: the bar comes up and what is chosen gets a tab of its own.
     func summon(beside: Bool = false) {
+        closePeek()
         closeCentral()
         if strip.active.isNew {
             fieldFocus += 1
@@ -659,6 +673,7 @@ final class BrowserModel {
         renaming = nil
         spaceStep = to > (order.firstIndex(of: space) ?? 0) ? 1 : -1
         if strips[id] == nil { strips[id] = TabStrip([]) }
+        closePeek()
         app.follow(self, to: id)
         animate(.snappy(duration: 0.28)) { space = id }
         touch()
@@ -813,6 +828,7 @@ final class BrowserModel {
 
     /// Opens in the tab on screen. `arrival` says whether the page continues the way or starts another.
     func go(_ url: URL, arrival: TabPage.Arrival = .typed) {
+        closePeek()
         command = nil
         central = nil
         field = CommandState()
@@ -897,6 +913,56 @@ final class BrowserModel {
 
     // MARK: - Panels and marks
 
+    // MARK: - Peeking
+
+    func peek(_ url: URL, from opener: TabPage) {
+        // A link inside the peek takes the peek there.
+        if let peek, opener === peek.page {
+            peek.page.load(url, arrival: .link)
+            return
+        }
+        closePeek()
+        let page = TabPage(id: UUID(), model: self, configuration: configuration)
+        // No step of the way and no memory until it is kept as a tab.
+        page.behind = true
+        page.load(url, arrival: .link)
+        peek = Peek(page: page, parent: opener.visit, from: opener.id)
+    }
+
+    func closePeek() {
+        guard let held = peek else { return }
+        peek = nil
+        held.page.shutDown()
+    }
+
+    /// The page stays as it is and gets a tab of its own, without loading again.
+    func keepPeek() {
+        guard let held = peek, let url = held.page.web.url ?? held.page.url else { return }
+        peek = nil
+        let title = held.page.title
+        let tab = BrowserTab(id: held.page.id, title: title, url: url, letter: Site.letter(url))
+        pages[tab.id] = held.page
+        loaded += 1
+        animate(.easeOut(duration: Movimento.abaNova)) {
+            edit(home(of: held.from)) { $0.open(tab, from: held.from, activate: true) }
+        }
+        held.page.join(from: held.parent)
+        app.changed()
+        app.scheduleSave()
+    }
+
+    // MARK: - Shell
+
+    /// Sound and video stop where they are, in every tab, and come back with the face.
+    func hide(_ on: Bool) {
+        guard on != hidden else { return }
+        hidden = on
+        for page in Array(pages.values) + [peek?.page].compactMap({ $0 }) {
+            page.web.setAllMediaPlaybackSuspended(on) {}
+        }
+        if on { window?.makeFirstResponder(nil) } else { showActive() }
+    }
+
     func toggle(_ wanted: Panel) {
         command = nil
         libraryOpen = false
@@ -909,6 +975,7 @@ final class BrowserModel {
     // MARK: - Settings
 
     func openCentral(_ page: Central? = nil) {
+        closePeek()
         command = nil
         libraryOpen = false
         central = page ?? centralLast

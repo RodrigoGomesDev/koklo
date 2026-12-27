@@ -128,6 +128,15 @@ extension Store {
         return rows?.first ?? nil
     }
 
+    /// The text kept of a page, without its title.
+    public func paragraphs(of url: URL) -> [String] {
+        guard let id = pageID(Self.pageKey(url)) else { return [] }
+        return (try? db.query(
+            "SELECT text FROM paragraphs WHERE rowid > ? AND rowid < ? ORDER BY rowid",
+            [.int(id * Self.span), .int(id * Self.span + Self.span)]
+        ) { $0.string(0) }) ?? []
+    }
+
     public func recentPages(limit: Int = 20) -> [RememberedPage] {
         let rows = try? db.query(
             "SELECT \(Self.pageColumns) FROM pages ORDER BY last_read DESC LIMIT ?", [.int(Int64(limit))],

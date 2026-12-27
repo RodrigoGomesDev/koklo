@@ -33,6 +33,7 @@ struct RootView: View {
                 if !model.app.welcomed {
                     FirstRunView(model: model)
                 }
+                if model.hidden { ShellView(model: model) }
             }
         }
         .background(Backdrop())
@@ -112,6 +113,16 @@ private struct SurfaceView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .bottom) {
+            // One at a time: what was just said goes first.
+            if model.notice == nil, model.peek == nil, let page = model.activePage, page.news != nil {
+                NewsPill(page: page).padding(.bottom, 18)
+            }
+        }
+        .overlay {
+            ZStack { PeekView(model: model) }
+                .animation(still ? nil : .snappy(duration: 0.22), value: model.peek != nil)
+        }
         .overlay(alignment: .bottom) {
             if let notice = model.notice {
                 Text(notice)
@@ -204,7 +215,7 @@ private struct SurfaceView: View {
 
 extension View {
     /// A card of the window: its corners and the line around it.
-    fileprivate func framed(_ corner: CGFloat) -> some View {
+    func framed(_ corner: CGFloat) -> some View {
         clipShape(RoundedRectangle(cornerRadius: corner))
             .overlay {
                 RoundedRectangle(cornerRadius: corner).strokeBorder(Cor.divisoria, lineWidth: 1)
