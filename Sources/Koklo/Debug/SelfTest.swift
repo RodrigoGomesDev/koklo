@@ -318,6 +318,7 @@
             await looks(again)
             await ownThings(base)
             await weighing(base)
+            await already(base)
             return finish()
         }
 
@@ -830,6 +831,45 @@
             await browser.keepUnderLimit(after: 0, bytes: 1)
             check("passando do limite as paradas entram no casco", model.asleep[left] != nil)
             check("e a da tela fica", model.activePage != nil)
+        }
+
+        private func already(_ base: URL) async {
+            print("# já li, onde parei e já procurei")
+            let model = browser.windows.first { !$0.isPrivate && $0.window?.isVisible == true }
+            guard let model else { return check("há uma janela para testar", false) }
+            model.go(base.appending(path: "links"))
+            _ = await loaded(model, "/links")
+            let marked = await model.activePage?.markRead()
+            check("o link já lido ganha um ponto, o outro não", marked == 1)
+            let leaked = await script(model, "document.querySelector('koklo-marks').shadowRoot === null")
+            check("a página não enxerga quais", leaked as? Bool == true)
+            browser.store.marksRead = false
+            let none = await model.activePage?.markRead()
+            check("e dá para desligar", none == 0)
+            browser.store.marksRead = true
+
+            let long = base.appending(path: "longa")
+            try? browser.store.remember(
+                url: long, title: "Relato comprido", paragraphs: ["Um relato."], seconds: 40, scroll: 0.6, search: nil,
+                now: Date().addingTimeInterval(-2 * 86_400))
+            model.go(long)
+            _ = await loaded(model, "/longa")
+            let offered = await Snapshot.wait { model.activePage?.resume != nil }
+            check("voltar a um texto pela metade oferece continuar", offered)
+            model.activePage?.continueReading()
+            await Snapshot.pause(1500)
+            let down = await script(model, "scrollY > innerHeight")
+            check("e leva até lá", down as? Bool == true && model.activePage?.resume == nil)
+
+            let past = Date().addingTimeInterval(-86_400)
+            let search = try? browser.store.addVisit(
+                tab: UUID(), url: SearchEngine.google.url(for: "mirante da pedra"), title: "", parent: nil, now: past)
+            _ = try? browser.store.addVisit(tab: UUID(), url: long, title: "Relato", parent: search, now: past)
+            model.openCommand()
+            model.type("mirante da pedra", inBar: true)
+            let section = model.command?.sections.first { $0.title == "Da última vez que busquei isso" }
+            check("repetir uma busca mostra o que foi aberto", section?.rows.count == 1)
+            model.command = nil
         }
 
         private func finish() -> Bool {

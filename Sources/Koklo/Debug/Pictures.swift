@@ -327,6 +327,15 @@
             await shot("peso", window)
             tabs.toggle(.weight)
             browser.store.weightLimit = 0
+            guard let read = tabs.activePage else { return }
+            read.resume = Resume(seen: 0.4, since: now.addingTimeInterval(-2 * 86_400))
+            await shot("onde-parei", window)
+            read.resume = nil
+            try? browser.store.remember(
+                url: travessia, title: "Travessia", paragraphs: travessiaText, seconds: 60, scroll: 1, search: nil)
+            _ = try? await read.web.evaluateJavaScript("document.querySelector('p a').href = '\(travessia)'; 1")
+            await read.markRead()
+            await shot("ja-li", window)
         }
 
         /// The little window that opens over the sidebar, pictured by itself.

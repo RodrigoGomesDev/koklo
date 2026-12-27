@@ -98,6 +98,60 @@ import WebKit
         return true;
         """
 
+    /// Where the page's links lead.
+    static let links = """
+        const found = new Set();
+        for (const a of document.links) {
+          if (found.size >= 1500) break;
+          if (a.href.startsWith('http') && a.href.split('#')[0] !== location.href.split('#')[0]) found.add(a.href);
+        }
+        return [...found];
+        """
+
+    /// Puts a dot after the links that lead to something read. The dots are drawn in a closed shadow root of this
+    /// world, so the page cannot tell which links have one: that would tell it what was read. The root is there
+    /// even with no dot, for the same reason.
+    static let mark = """
+        const state = (globalThis.kokloRead ||= {});
+        state.read = new Set(read);
+        if (!state.place) {
+          const host = document.createElement('koklo-marks');
+          host.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2147483646';
+          const root = host.attachShadow({ mode: 'closed' });
+          state.place = () => {
+            if (!host.isConnected) document.documentElement.appendChild(host);
+            const dots = [];
+            const origin = host.getBoundingClientRect();
+            for (const a of document.links) {
+              if (dots.length >= 150) break;
+              if (!state.read.has(a.href)) continue;
+              const boxes = a.getClientRects();
+              const box = boxes[boxes.length - 1];
+              if (!box || box.width < 8 || (a.checkVisibility && !a.checkVisibility())) continue;
+              const dot = document.createElement('div');
+              const left = Math.min(box.right - 1, document.documentElement.clientWidth - 9) - origin.left;
+              dot.style.cssText = 'position:absolute;width:7px;height:7px;border-radius:50%;background:#5B7BA8;' +
+                'box-shadow:0 0 0 1.5px #fff;left:' + left + 'px;top:' + (box.top - origin.top - 3) + 'px';
+              dots.push(dot);
+            }
+            root.replaceChildren(...dots);
+            state.count = dots.length;
+          };
+          addEventListener('resize', () => state.place(), { passive: true });
+        }
+        state.place();
+        return state.count;
+        """
+
+    /// Goes back to as far down as was seen before; false when that is where the page already is, or near it.
+    static let resume = """
+        const height = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+        const top = seen * height - innerHeight * 0.6;
+        if (scrollY > innerHeight * 0.5 || top < innerHeight * 0.8) return false;
+        if (go) scrollTo({ top, behavior: 'smooth' });
+        return true;
+        """
+
     /// Notes that something was typed or chosen in the page, so its tab is not put to sleep. Search boxes
     /// don't count.
     static let typed = """

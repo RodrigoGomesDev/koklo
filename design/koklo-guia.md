@@ -94,6 +94,9 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 
 - O que mudou: aviso em cápsula no pé da página, com o caracol, quantos trechos são novos e há quanto tempo você leu. Só aparece quando menos da metade da página é nova.
 - Espiar: cartão sobre a página escurecida, com título, site, "você já leu" e "Abrir em aba".
+- Já li: ponto de 7 px em `#5B7BA8`, com borda branca, no canto de cima do link.
+- Onde parei: a mesma cápsula do "O que mudou", com "Continuar". Só uma cápsula por vez.
+- Já procurei: na barra de comando, seção "Da última vez que busquei isso", antes de "Já li".
 - Casco: só o caracol e a hora, sobre a cor da Página.
 - Peso: painel com o total em número grande, o limite e uma barra por aba. Aba dormindo aparece com o caracol e "no casco".
 

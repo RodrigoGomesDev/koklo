@@ -70,6 +70,13 @@ struct MemoryPage: View {
                 model.app.remember(!model.app.remembers)
             }
             Note("\(PathText.pages(store.rememberedCount())) neste Mac, e nada sai daqui.")
+            SwitchRow(title: "Marcar links que já li", on: store.marksRead) {
+                store.marksRead.toggle()
+                model.markLinks()
+                model.app.changed()
+            }
+            .padding(.top, 12)
+            Note("Um ponto azul ao lado deles. O site não consegue saber quais têm ponto.")
 
             SectionTitle("Apagar")
             if let url = model.currentURL, let site {

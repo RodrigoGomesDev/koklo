@@ -1015,6 +1015,11 @@ final class BrowserModel {
         if central == nil { openCentral() } else { closeCentral() }
     }
 
+    /// The dots on links already read come or go at once.
+    func markLinks() {
+        app.windows.flatMap { $0.pages.values }.forEach { page in Task { await page.markRead() } }
+    }
+
     /// Windows and pages keep some colors of their own, given again here.
     func restyled() {
         (window as? BrowserWindow)?.dress()
@@ -1344,9 +1349,18 @@ final class BrowserModel {
                     url: hit.page.url, title: hit.page.title,
                     when: PathText.day(hit.page.lastRead, now: now, calendar: .current))
             }
+        let past = isPrivate ? nil : app.store.pastSearch(text, now: now)
+        let before =
+            past.map { past in
+                past.opened.map {
+                    CommandList.Page(
+                        url: $0.url, title: $0.title, when: PathText.day(past.at, now: now, calendar: .current))
+                }
+            } ?? []
         state.sections = CommandList.sections(
             for: text, tabs: tabs, read: read, external: app.engine,
-            site: isPrivate ? nil : app.store.site(startingWith: text), own: app.searchesOwn)
+            site: isPrivate ? nil : app.store.site(startingWith: text), own: app.searchesOwn,
+            before: before)
         state.selection = CommandList.first(state.sections)
     }
 

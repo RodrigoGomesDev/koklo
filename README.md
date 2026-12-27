@@ -30,6 +30,9 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
   each. It compares on the Mac, with what its own memory kept.
 - **Peek:** `option` and a click on a link opens it over the page, and says if you have read it already. `Esc`
   lets it go, `⌘↩` keeps it as a tab. A page only peeked at stays out of the memory and the path.
+- **Already read:** a link that leads to a page you read carries a small blue dot, which the site cannot see.
+- **Where you stopped:** back on a long page left in the middle, one button takes you to that point.
+- **Searched before:** type a search you made before and it shows what you opened from it that time.
 - **Into the shell:** `⇧⌘E` puts everything behind a clock and stops every sound and video. Again brings it back.
 - **Weight:** how much memory each tab takes, with a button to put it to sleep. Set a limit (1, 2 or 4 GB) and
   the tabs left alone longest go to sleep to stay under it.

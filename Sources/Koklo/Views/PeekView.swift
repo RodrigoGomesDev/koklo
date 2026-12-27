@@ -72,6 +72,33 @@ struct NewsPill: View {
                 }
                 RoundButton(symbol: "xmark", label: "Dispensar o aviso", side: 26, pointSize: 10) { page.news = nil }
             }
+            .modifier(PillShape())
+        }
+    }
+}
+
+/// Offers to go back to where the reading stopped.
+struct ResumePill: View {
+    let page: TabPage
+
+    var body: some View {
+        if let resume = page.resume {
+            HStack(spacing: 10) {
+                Snail(side: 18)
+                Text("Você leu até \(Int((resume.seen * 100).rounded()))%, \(Ago.text(resume.since))")
+                    .font(Tipo.abaAtiva.font)
+                    .lineLimit(1)
+                CapsuleButton(title: "Continuar", height: 28) { page.continueReading() }
+                RoundButton(symbol: "xmark", label: "Dispensar o aviso", side: 26, pointSize: 10) { page.resume = nil }
+            }
+            .modifier(PillShape())
+        }
+    }
+}
+
+private struct PillShape: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .padding(.leading, 14)
             .padding(.trailing, 6)
             .frame(height: 40)
@@ -80,7 +107,6 @@ struct NewsPill: View {
             }
             .overlay { Capsule().strokeBorder(Cor.divisoria, lineWidth: 1) }
             .fixedSize()
-        }
     }
 }
 

@@ -21,6 +21,12 @@ struct News: Equatable {
     var at: Int?
 }
 
+/// How far down a page was read the other time.
+struct Resume: Equatable {
+    var seen: Double
+    var since: Date
+}
+
 /// One tab's web view and what it is doing.
 @MainActor @Observable
 final class TabPage: NSObject {
@@ -53,10 +59,11 @@ final class TabPage: NSObject {
     private(set) var canGoForward = false
     var failure: Failure?
     var news: News?
+    var resume: Resume?
     /// The title the page gives itself, for views that follow it.
     private(set) var heading = ""
     /// What was kept of the page on screen before this visit, to compare with.
-    @ObservationIgnored private var before: (texts: [String], since: Date)?
+    @ObservationIgnored private var before: (texts: [String], since: Date, seen: Double)?
     /// The record of the page on screen, in the Path.
     private(set) var visit: Int64?
 
@@ -337,6 +344,7 @@ final class TabPage: NSObject {
         scrolled = 0
         kept = nil
         news = nil
+        resume = nil
         before = nil
     }
 
@@ -353,6 +361,8 @@ final class TabPage: NSObject {
             failure == nil, !web.isLoading, onScreen
         else { return }
         secondsHere += 1
+        // Pages grow and move as they are used.
+        if Int(secondsHere) % 5 == 0 { Task { await markRead() } }
         unwrittenVisit += 1
         unwrittenMemory += 1
         if unwrittenVisit >= 5 { writeVisitTime() }
@@ -430,7 +440,7 @@ final class TabPage: NSObject {
         guard let model, !model.isPrivate, !behind, let page = model.app.store.rememberedPage(address),
             Date().timeIntervalSince(page.lastRead) > 3600
         else { return }
-        before = (model.app.store.paragraphs(of: address), page.lastRead)
+        before = (model.app.store.paragraphs(of: address), page.lastRead, page.scroll)
     }
 
     private func compare(_ address: URL) async {
@@ -441,6 +451,40 @@ final class TabPage: NSObject {
         guard let paragraphs = result as? [String], web.url == address, before?.since == held.since else { return }
         let fresh = Changes.new(since: held.texts, now: paragraphs)
         news = fresh.isEmpty ? nil : News(texts: fresh, since: held.since)
+        // Offered only for a page left in the middle, and not over an address that already points at a part.
+        guard held.seen > 0.15, held.seen < 0.9, address.fragment == nil else { return }
+        if await scrollBack(to: held.seen, go: false), web.url == address {
+            resume = Resume(seen: held.seen, since: held.since)
+        }
+    }
+
+    private func scrollBack(to seen: Double, go: Bool) async -> Bool {
+        let answer = try? await web.callAsyncJavaScript(
+            Scripts.resume, arguments: ["seen": seen, "go": go], contentWorld: Scripts.world)
+        return answer as? Bool == true
+    }
+
+    /// Goes back to where the reading stopped.
+    func continueReading() {
+        guard let resume else { return }
+        self.resume = nil
+        Task { _ = await scrollBack(to: resume.seen, go: true) }
+    }
+
+    /// Dots the links that lead to something already read, and says how many there are.
+    @discardableResult
+    func markRead() async -> Int {
+        guard let model, !model.isPrivate, ["http", "https", "koklo"].contains(web.url?.scheme ?? ""), !web.isLoading
+        else { return 0 }
+        var read: [String] = []
+        if model.app.store.marksRead {
+            let links = try? await web.callAsyncJavaScript(Scripts.links, contentWorld: Scripts.world)
+            guard let links = links as? [String] else { return 0 }
+            read = model.app.store.read(among: links)
+        }
+        let count = try? await web.callAsyncJavaScript(
+            Scripts.mark, arguments: ["read": read], contentWorld: Scripts.world)
+        return count as? Int ?? 0
     }
 
     /// Goes to the next new paragraph.
@@ -470,6 +514,7 @@ final class TabPage: NSObject {
     func finished() {
         guard let address = web.url else { return }
         Task { await compare(address) }
+        Task { await markRead() }
         if let visit, let title = web.title, !title.isEmpty, model?.isPrivate == false {
             try? model?.app.store.setVisitTitle(visit, title)
             model?.app.changed()

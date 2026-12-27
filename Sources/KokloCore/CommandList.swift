@@ -60,7 +60,7 @@ public enum CommandList {
     /// searchbr comes first and the web engine stays on Command-2.
     public static func sections(
         for typed: String, tabs: [OpenTab], read: [Page], external: SearchEngine, site: URL? = nil,
-        own: Bool = false
+        own: Bool = false, before: [Page] = []
     ) -> [CommandSection] {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let meaning = Omnibox.read(text) else { return [] }
@@ -87,7 +87,15 @@ public enum CommandList {
         }
         if !open.isEmpty { sections.append(CommandSection(title: "", rows: Array(open))) }
 
-        let shown = Set(tabs.map { Store.pageKey($0.url) })
+        // What the same search led to the other time.
+        let again = before.map {
+            CommandRow(
+                id: "again \($0.url)", icon: .letter(Site.letter($0.url)), title: $0.title, note: Site.name($0.url),
+                trailing: $0.when, action: .open($0.url))
+        }
+        if !again.isEmpty { sections.append(CommandSection(title: "Da última vez que busquei isso", rows: again)) }
+
+        let shown = Set(tabs.map { Store.pageKey($0.url) } + before.map { Store.pageKey($0.url) })
         let pages = read.filter { !shown.contains(Store.pageKey($0.url)) }.prefix(4).map {
             CommandRow(
                 id: "read \($0.url)", icon: .letter(Site.letter($0.url)), title: $0.title, note: Site.name($0.url),

@@ -115,8 +115,12 @@ private struct SurfaceView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .bottom) {
             // One at a time: what was just said goes first.
-            if model.notice == nil, model.peek == nil, let page = model.activePage, page.news != nil {
-                NewsPill(page: page).padding(.bottom, 18)
+            if model.notice == nil, model.peek == nil, let page = model.activePage {
+                if page.news != nil {
+                    NewsPill(page: page).padding(.bottom, 18)
+                } else if page.resume != nil {
+                    ResumePill(page: page).padding(.bottom, 18)
+                }
             }
         }
         .overlay {
