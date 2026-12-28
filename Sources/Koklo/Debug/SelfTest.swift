@@ -320,6 +320,7 @@
             await weighing(base)
             await already(base)
             await annotating(base)
+            await rubbing(base)
             return finish()
         }
 
@@ -904,6 +905,36 @@
             _ = await script(model, "getSelection().selectAllChildren(document.querySelector('p')); 1")
             await model.activePage?.mark()
             check("grifar de novo tira o grifo", browser.store.annotations(on: url).map(\.isNote) == [true])
+        }
+
+        private func rubbing(_ base: URL) async {
+            print("# borracha e tempo")
+            let model = browser.windows.first { !$0.isPrivate && $0.window?.isVisible == true }
+            guard let model else { return check("há uma janela para testar", false) }
+            let url = base.appending(path: "faixa")
+            model.go(url)
+            _ = await loaded(model, "/faixa")
+            let shown = "getComputedStyle(document.getElementById('faixa')).display"
+            model.activePage?.startErasing()
+            await Snapshot.pause(600)
+            _ = await script(model, "document.querySelector('#faixa p').click(); 1")
+            _ = await Snapshot.wait { browser.store.erased(on: Site.name(url)).count == 1 }
+            await Snapshot.pause(300)
+            let gone = await script(model, "getComputedStyle(document.querySelector('#faixa p')).display")
+            check("clicar apaga o pedaço", gone as? String == "none")
+            model.activePage?.stopErasing()
+            model.go(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            model.go(url)
+            _ = await loaded(model, "/faixa")
+            await Snapshot.pause(500)
+            let still = await script(model, "getComputedStyle(document.querySelector('#faixa p')).display")
+            check("e continua apagado na volta", still as? String == "none")
+            model.activePage?.restoreErased()
+            await Snapshot.pause(500)
+            let back = await script(model, shown.replacingOccurrences(of: "getElementById('faixa')", with: "querySelector('#faixa p')"))
+            check("trazer de volta devolve", back as? String == "block")
+            check("o tempo do dia é contado por site", browser.store.spent(days: 1).total > 0)
         }
 
         private func finish() -> Bool {

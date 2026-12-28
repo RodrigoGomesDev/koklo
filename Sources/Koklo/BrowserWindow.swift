@@ -104,6 +104,9 @@ final class BrowserWindow: NSWindow, NSWindowDelegate {
                 }
                 view = found.superview
             }
+        case .keyDown where event.keyCode == 53 && model.activePage?.erasing == true && !model.hidden:
+            model.activePage?.stopErasing()
+            return
         case .keyDown where event.keyCode == 53 && model.peek != nil && !model.hidden:
             model.closePeek()
             return

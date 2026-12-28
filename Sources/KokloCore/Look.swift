@@ -124,7 +124,7 @@ public struct Look: Codable, Equatable, Sendable {
 
     public static let widths = 200.0...380.0
     /// The panels that can be kept at the foot of the sidebar, one click away.
-    public static let footerButtons = ["path", "memory", "ask", "favorites", "downloads", "archive", "weight", "notes"]
+    public static let footerButtons = ["path", "memory", "ask", "favorites", "downloads", "archive", "weight", "notes", "spent"]
 
     public var theme = Theme.house.id
     /// Spaces that wear a theme of their own, by their number.

@@ -346,6 +346,22 @@
             await Snapshot.pause(900)
             await shot("anotacoes", window)
             tabs.toggle(.notes)
+            for (number, back) in [(0, 0), (1, 0), (2, 0), (3, 1), (4, 2), (5, 3), (6, 4), (7, 5)] {
+                let url = [travessia, polvilho, nuvens, itatiaia, previsao][number % 5]
+                if let id = try? browser.store.addVisit(
+                    tab: UUID(), url: url, title: "", parent: nil, now: now.addingTimeInterval(Double(-back) * 86_400))
+                {
+                    try? browser.store.addVisitSeconds(id, Double(400 + (number * 977) % 2600))
+                }
+            }
+            browser.changed()
+            tabs.toggle(.spent)
+            await Snapshot.pause(900)
+            await shot("tempo", window)
+            tabs.toggle(.spent)
+            read.erasing = true
+            await shot("borracha", window)
+            read.erasing = false
             for item in browser.store.annotations() { try? browser.store.removeAnnotation(item.id) }
             read.loadAnnotations()
             await read.paintMarks()

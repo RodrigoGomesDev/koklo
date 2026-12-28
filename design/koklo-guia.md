@@ -99,6 +99,8 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 - Já procurei: na barra de comando, seção "Da última vez que busquei isso", antes de "Já li".
 - Grifo: fundo `#F6E27A` com texto `#0D1B2A`. Bilhete: a mesma cápsula, com o ícone `note.text`.
 - Anotações: barra em `foco` para trecho grifado, ícone para bilhete.
+- Borracha: contorno de 3 px em `#5B7BA8` no que está sob o mouse; cápsula com "Trazer tudo de volta" e "Pronto".
+- Tempo: total em número grande, sete barras na semana (hoje em `ativo`) e uma linha por site.
 - Casco: só o caracol e a hora, sobre a cor da Página.
 - Peso: painel com o total em número grande, o limite e uma barra por aba. Aba dormindo aparece com o caracol e "no casco".
 
@@ -106,7 +108,7 @@ Em carga lenta, a espiral acompanha o progresso real da página. Com "Reduzir mo
 
 SF Symbols, peso regular, 20 px na barra lateral e 17 px na barra de endereço.
 
-Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favoritos `star`, Baixados `arrow.down.to.line`, Arquivadas `archivebox`, Peso `scalemass`, Anotações `highlighter`, Guardados `square.grid.2x2`, Ajustes `gearshape`, Voltar `chevron.left`, Avançar `chevron.right`, Recarregar `arrow.clockwise`, Buscar `magnifyingglass`, Site seguro `lock`, Nova aba `plus`, Fechar `xmark`, Arquivo `doc`.
+Caminho `text.alignleft`, Memória `bookmark`, Perguntar `bubble.left`, Favoritos `star`, Baixados `arrow.down.to.line`, Arquivadas `archivebox`, Peso `scalemass`, Anotações `highlighter`, Tempo `clock`, Borracha `eraser`, Guardados `square.grid.2x2`, Ajustes `gearshape`, Voltar `chevron.left`, Avançar `chevron.right`, Recarregar `arrow.clockwise`, Buscar `magnifyingglass`, Site seguro `lock`, Nova aba `plus`, Fechar `xmark`, Arquivo `doc`.
 
 ## Estados
 

@@ -96,6 +96,23 @@ struct ResumePill: View {
     }
 }
 
+/// Says what a click does while pieces are being rubbed out.
+struct EraserPill: View {
+    let page: TabPage
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "eraser").accessibilityHidden(true)
+            Text("Clique no que quer apagar").font(Tipo.abaAtiva.font).lineLimit(1)
+            QuietButton(title: "Trazer tudo de volta", size: 13) { page.restoreErased() }
+            CapsuleButton(title: "Pronto", height: 28) { page.stopErasing() }
+                .help("Esc")
+        }
+        .padding(.trailing, 2)
+        .modifier(PillShape())
+    }
+}
+
 /// The note left on this page, there again when you come back.
 struct NotePill: View {
     let page: TabPage

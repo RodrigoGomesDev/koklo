@@ -192,6 +192,77 @@ import WebKit
         return ranges.length;
         """
 
+    /// Hides the rubbed out pieces. One rule each, so that one the page no longer understands spoils no other.
+    static let erase = """
+        let style = document.getElementById('koklo-borracha');
+        if (!style) {
+          style = document.createElement('style');
+          style.id = 'koklo-borracha';
+          (document.head || document.documentElement).appendChild(style);
+        }
+        style.textContent = selectors.map((s) => s + ' { display: none !important; }').join('\\n');
+        return selectors.reduce((n, s) => { try { return n + document.querySelectorAll(s).length; } catch { return n; } }, 0);
+        """
+
+    /// Outlines what is under the mouse and waits for a click: answers with a selector for it, or nothing on
+    /// Escape.
+    static let pick = """
+        globalThis.kokloUnpick?.();
+        return await new Promise((done) => {
+          let under = null;
+          const outline = document.createElement('style');
+          outline.textContent = '[data-koklo-pick] { outline: 3px solid #5B7BA8 !important; outline-offset: -3px; ' +
+            'cursor: crosshair !important; }';
+          document.documentElement.appendChild(outline);
+          const point = (el) => {
+            under?.removeAttribute('data-koklo-pick');
+            under = el && el !== document.body && el !== document.documentElement ? el : null;
+            under?.setAttribute('data-koklo-pick', '');
+          };
+          const describe = (el) => {
+            const parts = [];
+            for (let at = el; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
+              // A name with a run of digits is usually made anew on each load.
+              if (at.id && !/\\d{3}/.test(at.id)) {
+                parts.unshift('#' + CSS.escape(at.id));
+                return parts.join(' > ');
+              }
+              let n = 1;
+              for (let e = at.previousElementSibling; e; e = e.previousElementSibling) if (e.localName === at.localName) n++;
+              parts.unshift(CSS.escape(at.localName) + ':nth-of-type(' + n + ')');
+            }
+            return ['body', ...parts].join(' > ');
+          };
+          const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+          const kinds = ['pointerdown', 'pointerup', 'mousedown', 'mouseup'];
+          const over = (e) => point(e.target);
+          const click = (e) => {
+            swallow(e);
+            point(e.target);
+            const picked = under;
+            finish(picked ? describe(picked) : null);
+          };
+          const key = (e) => { if (e.key === 'Escape') { swallow(e); finish(null); } };
+          const finish = (answer) => {
+            point(null);
+            outline.remove();
+            removeEventListener('mouseover', over, true);
+            removeEventListener('click', click, true);
+            removeEventListener('keydown', key, true);
+            kinds.forEach((k) => removeEventListener(k, swallow, true));
+            globalThis.kokloUnpick = null;
+            done(answer);
+          };
+          addEventListener('mouseover', over, true);
+          addEventListener('click', click, true);
+          addEventListener('keydown', key, true);
+          kinds.forEach((k) => addEventListener(k, swallow, true));
+          globalThis.kokloUnpick = () => finish(null);
+        });
+        """
+
+    static let unpick = "globalThis.kokloUnpick?.();"
+
     /// Notes that something was typed or chosen in the page, so its tab is not put to sleep. Search boxes
     /// don't count.
     static let typed = """

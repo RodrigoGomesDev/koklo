@@ -86,6 +86,8 @@
             switch path {
             case "/grifo":
                 return page("Caderno", "<article><p>A trilha <b>começa</b> na portaria do parque.</p><p>Leve um casaco.</p></article>")
+            case "/faixa":
+                return page("Com faixa", "<div id=\"faixa\"><p>Assine já</p></div><article><p>O texto que interessa.</p></article>")
             case "/links":
                 return page("Indicações", "<p><a href=\"/mudou\">O guia do parque</a></p><p><a href=\"/nunca\">Outro lugar</a></p>")
             case "/longa":

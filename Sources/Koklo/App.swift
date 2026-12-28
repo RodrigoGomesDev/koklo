@@ -173,6 +173,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func showArchive(_ sender: Any?) { front?.toggle(.archive) }
     @objc func showWeight(_ sender: Any?) { front?.toggle(.weight) }
     @objc func showNotes(_ sender: Any?) { front?.toggle(.notes) }
+    @objc func showSpent(_ sender: Any?) { front?.toggle(.spent) }
+    @objc func eraseFromPage(_ sender: Any?) {
+        guard let page = front?.activePage else { return }
+        if page.erasing { page.stopErasing() } else { page.startErasing() }
+    }
     @objc func markSelection(_ sender: Any?) { if let page = front?.activePage { Task { await page.mark() } } }
     @objc func writeNote(_ sender: Any?) { front?.activePage?.writeNote() }
     @objc func copyWithSource(_ sender: Any?) {
@@ -303,6 +308,7 @@ enum MainMenu {
                     item("Grifar a Seleção", #selector(AppDelegate.markSelection(_:)), "h", [.command, .shift]),
                     item("Bilhete nesta Página", #selector(AppDelegate.writeNote(_:)), "b", [.command, .shift]),
                     item("Copiar com a Fonte", #selector(AppDelegate.copyWithSource(_:)), "c", [.command, .shift]),
+                    item("Borracha", #selector(AppDelegate.eraseFromPage(_:)), "x", [.command, .shift]),
                     .separator(),
                     item("Buscar na Página…", #selector(AppDelegate.findInPage(_:)), "f"),
                     item("Buscar Próximo", #selector(AppDelegate.findNext(_:)), "g"),
@@ -317,6 +323,7 @@ enum MainMenu {
                     item("Perguntar", #selector(AppDelegate.showAsk(_:)), "3", [.command, .option]),
                     item("Peso", #selector(AppDelegate.showWeight(_:)), "4", [.command, .option]),
                     item("Anotações", #selector(AppDelegate.showNotes(_:)), "5", [.command, .option]),
+                    item("Tempo", #selector(AppDelegate.showSpent(_:)), "6", [.command, .option]),
                     item("Buscar no que Já Li", #selector(AppDelegate.searchMemory(_:)), "f", [.command, .option]),
                     item("Favoritos", #selector(AppDelegate.showFavorites(_:))),
                     item("Baixados", #selector(AppDelegate.showDownloads(_:)), "l", [.command, .option]),

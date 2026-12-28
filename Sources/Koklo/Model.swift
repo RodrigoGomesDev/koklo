@@ -5,7 +5,7 @@ import SwiftUI
 import WebKit
 
 enum Panel: String, CaseIterable {
-    case path, memory, ask, favorites, downloads, archive, weight, notes
+    case path, memory, ask, favorites, downloads, archive, weight, notes, spent
 
     /// The memory needs room for the sentences it finds.
     var width: CGFloat { self == .memory ? Medida.painelMemoria : Medida.painel }
@@ -20,6 +20,7 @@ enum Panel: String, CaseIterable {
         case .archive: "Arquivadas"
         case .weight: "Peso"
         case .notes: "Anotações"
+        case .spent: "Tempo"
         }
     }
 
@@ -33,6 +34,7 @@ enum Panel: String, CaseIterable {
         case .archive: "archivebox"
         case .weight: "scalemass"
         case .notes: "highlighter"
+        case .spent: "clock"
         }
     }
 }

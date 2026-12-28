@@ -63,6 +63,7 @@ final class TabPage: NSObject {
     /// The note left on this page, and whether it is being written.
     var note: Annotation?
     var writing = false
+    var erasing = false
     var noteDismissed = false
     /// The passages marked in this page, and one to go to once it is in.
     @ObservationIgnored var marked: [String] = []
@@ -359,6 +360,7 @@ final class TabPage: NSObject {
         before = nil
         note = nil
         writing = false
+        erasing = false
         noteDismissed = false
         marked = []
     }
@@ -449,6 +451,7 @@ final class TabPage: NSObject {
         sending = false
         recall(address)
         loadAnnotations()
+        Task { await applyErased() }
         record(address, as: arrival)
         arrival = .other
         model?.arrived(self)
@@ -536,6 +539,7 @@ final class TabPage: NSObject {
         guard let address = web.url else { return }
         Task { await compare(address) }
         Task { await markRead() }
+        Task { await applyErased() }
         let wanted = seek
         seek = nil
         if !marked.isEmpty {
