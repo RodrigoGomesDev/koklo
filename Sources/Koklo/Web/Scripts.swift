@@ -152,6 +152,46 @@ import WebKit
         return true;
         """
 
+    /// Marks each passage where it first appears, even when it crosses parts of the page. Spaces are left out of
+    /// the comparison, for they differ between the selection and the page's text.
+    static let paint = """
+        if (!window.Highlight || !CSS.highlights || !document.body) return 0;
+        const letters = [];
+        const nodes = [];
+        const offsets = [];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode() && letters.length < 600000) {
+          const node = walker.currentNode;
+          if (node.parentElement && node.parentElement.closest('script,style,noscript,template')) continue;
+          const text = node.nodeValue;
+          for (let i = 0; i < text.length; i++) {
+            if (/\\s/.test(text[i])) continue;
+            letters.push(text[i]);
+            nodes.push(node);
+            offsets.push(i);
+          }
+        }
+        const all = letters.join('');
+        const ranges = [];
+        for (const quote of quotes) {
+          const wanted = quote.replace(/\\s+/g, '');
+          const at = wanted ? all.indexOf(wanted) : -1;
+          if (at < 0) continue;
+          const range = new Range();
+          range.setStart(nodes[at], offsets[at]);
+          range.setEnd(nodes[at + wanted.length - 1], offsets[at + wanted.length - 1] + 1);
+          ranges.push(range);
+        }
+        CSS.highlights.set('koklo-grifos', new Highlight(...ranges));
+        if (!document.getElementById('koklo-grifos')) {
+          const style = document.createElement('style');
+          style.id = 'koklo-grifos';
+          style.textContent = '::highlight(koklo-grifos) { background-color: #F6E27A; color: #0D1B2A; }';
+          (document.head || document.documentElement).appendChild(style);
+        }
+        return ranges.length;
+        """
+
     /// Notes that something was typed or chosen in the page, so its tab is not put to sleep. Search boxes
     /// don't count.
     static let typed = """

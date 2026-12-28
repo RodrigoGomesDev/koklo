@@ -60,6 +60,13 @@ final class TabPage: NSObject {
     var failure: Failure?
     var news: News?
     var resume: Resume?
+    /// The note left on this page, and whether it is being written.
+    var note: Annotation?
+    var writing = false
+    var noteDismissed = false
+    /// The passages marked in this page, and one to go to once it is in.
+    @ObservationIgnored var marked: [String] = []
+    @ObservationIgnored var seek: String?
     /// The title the page gives itself, for views that follow it.
     private(set) var heading = ""
     /// What was kept of the page on screen before this visit, to compare with.
@@ -101,9 +108,11 @@ final class TabPage: NSObject {
     init(id: UUID, model: BrowserModel, configuration: WKWebViewConfiguration, opener: Int64? = nil) {
         self.id = id
         self.model = model
-        web = WKWebView(frame: .zero, configuration: configuration)
+        let view = PageWebView(frame: .zero, configuration: configuration)
+        web = view
         visit = opener
         super.init()
+        view.tabPage = self
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsBackForwardNavigationGestures = true
@@ -284,6 +293,8 @@ final class TabPage: NSObject {
         if Store.pageKey(address) != recorded.map(Store.pageKey) {
             flush()
             resetReading()
+            loadAnnotations()
+            Task { await paintMarks() }
             if how == .replace, let visit, let model, !model.isPrivate {
                 // Rewriting the address goes nowhere: it is still the same step.
                 recorded = address
@@ -346,6 +357,10 @@ final class TabPage: NSObject {
         news = nil
         resume = nil
         before = nil
+        note = nil
+        writing = false
+        noteDismissed = false
+        marked = []
     }
 
     private var onScreen: Bool {
@@ -362,7 +377,12 @@ final class TabPage: NSObject {
         else { return }
         secondsHere += 1
         // Pages grow and move as they are used.
-        if Int(secondsHere) % 5 == 0 { Task { await markRead() } }
+        if Int(secondsHere) % 5 == 0 {
+            Task {
+                await markRead()
+                if !marked.isEmpty { await paintMarks() }
+            }
+        }
         unwrittenVisit += 1
         unwrittenMemory += 1
         if unwrittenVisit >= 5 { writeVisitTime() }
@@ -428,6 +448,7 @@ final class TabPage: NSObject {
         posted = sending
         sending = false
         recall(address)
+        loadAnnotations()
         record(address, as: arrival)
         arrival = .other
         model?.arrived(self)
@@ -515,6 +536,18 @@ final class TabPage: NSObject {
         guard let address = web.url else { return }
         Task { await compare(address) }
         Task { await markRead() }
+        let wanted = seek
+        seek = nil
+        if !marked.isEmpty {
+            Task {
+                try? await Task.sleep(for: .seconds(0.6))
+                await paintMarks()
+                if let wanted {
+                    _ = try? await web.callAsyncJavaScript(
+                        Scripts.show, arguments: ["sentence": wanted, "words": [String]()], contentWorld: Scripts.world)
+                }
+            }
+        }
         if let visit, let title = web.title, !title.isEmpty, model?.isPrivate == false {
             try? model?.app.store.setVisitTitle(visit, title)
             model?.app.changed()

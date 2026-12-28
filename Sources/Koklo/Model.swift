@@ -5,7 +5,7 @@ import SwiftUI
 import WebKit
 
 enum Panel: String, CaseIterable {
-    case path, memory, ask, favorites, downloads, archive, weight
+    case path, memory, ask, favorites, downloads, archive, weight, notes
 
     /// The memory needs room for the sentences it finds.
     var width: CGFloat { self == .memory ? Medida.painelMemoria : Medida.painel }
@@ -19,6 +19,7 @@ enum Panel: String, CaseIterable {
         case .downloads: "Baixados"
         case .archive: "Arquivadas"
         case .weight: "Peso"
+        case .notes: "Anotações"
         }
     }
 
@@ -31,6 +32,7 @@ enum Panel: String, CaseIterable {
         case .downloads: "arrow.down.to.line"
         case .archive: "archivebox"
         case .weight: "scalemass"
+        case .notes: "highlighter"
         }
     }
 }
@@ -917,6 +919,27 @@ final class BrowserModel {
         } else if page.url != url {
             go(url, arrival: .history)
         }
+    }
+
+    /// Goes to the page of an annotation, and to the passage when it is one.
+    func open(_ item: Annotation) {
+        if let page = activePage, page.url.map(Store.pageKey) == Store.pageKey(item.url) {
+            page.seek = item.isNote ? nil : item.quote
+            page.noteDismissed = false
+            page.finished()
+            return
+        }
+        go(item.url)
+        activePage?.seek = item.isNote ? nil : item.quote
+    }
+
+    func remove(_ item: Annotation) {
+        try? app.store.removeAnnotation(item.id)
+        for page in app.windows.flatMap({ $0.pages.values }) where page.url.map(Store.pageKey) == Store.pageKey(item.url) {
+            page.loadAnnotations()
+            Task { await page.paintMarks() }
+        }
+        app.changed()
     }
 
     func openHit(_ hit: MemoryHit) {

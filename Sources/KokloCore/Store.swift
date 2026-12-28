@@ -44,6 +44,17 @@ public final class Store {
                     """)
             }
         }
+        if version < 4 {
+            try db.transaction {
+                try db.execute(
+                    """
+                    CREATE TABLE annotations(id INTEGER PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL,
+                        quote TEXT NOT NULL, note TEXT NOT NULL, at REAL NOT NULL);
+                    CREATE INDEX annotations_url ON annotations(url);
+                    PRAGMA user_version = 4;
+                    """)
+            }
+        }
         try addFirstSpace()
     }
 

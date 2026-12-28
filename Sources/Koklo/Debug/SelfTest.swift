@@ -319,6 +319,7 @@
             await ownThings(base)
             await weighing(base)
             await already(base)
+            await annotating(base)
             return finish()
         }
 
@@ -870,6 +871,39 @@
             let section = model.command?.sections.first { $0.title == "Da última vez que busquei isso" }
             check("repetir uma busca mostra o que foi aberto", section?.rows.count == 1)
             model.command = nil
+        }
+
+        private func annotating(_ base: URL) async {
+            print("# grifos, bilhete e fonte")
+            let model = browser.windows.first { !$0.isPrivate && $0.window?.isVisible == true }
+            guard let model else { return check("há uma janela para testar", false) }
+            let url = base.appending(path: "grifo")
+            model.go(url)
+            _ = await loaded(model, "/grifo")
+            _ = await script(model, "getSelection().selectAllChildren(document.querySelector('p')); 1")
+            await model.activePage?.mark()
+            check("o trecho selecionado é grifado", browser.store.annotations(on: url).count == 1)
+            model.activePage?.writeNote()
+            model.activePage?.keepNote("voltar em maio")
+            check("o bilhete fica na página", model.activePage?.note?.note == "voltar em maio")
+            model.go(base.appending(path: "b"))
+            _ = await loaded(model, "/b")
+            check("e não em outra", model.activePage?.note == nil)
+            model.go(url)
+            _ = await loaded(model, "/grifo")
+            let painted = await model.activePage?.paintMarks()
+            check("ao voltar, o grifo e o bilhete estão lá", painted == 1 && model.activePage?.note != nil)
+            _ = await script(model, "getSelection().selectAllChildren(document.querySelector('p')); 1")
+            // What was on the clipboard is given back.
+            let held = NSPasteboard.general.string(forType: .string)
+            await model.activePage?.copyWithSource()
+            let copied = NSPasteboard.general.string(forType: .string) ?? ""
+            NSPasteboard.general.clearContents()
+            if let held { NSPasteboard.general.setString(held, forType: .string) }
+            check("copiar leva a fonte junto", copied.contains("começa") && copied.contains("#:~:text="))
+            _ = await script(model, "getSelection().selectAllChildren(document.querySelector('p')); 1")
+            await model.activePage?.mark()
+            check("grifar de novo tira o grifo", browser.store.annotations(on: url).map(\.isNote) == [true])
         }
 
         private func finish() -> Bool {

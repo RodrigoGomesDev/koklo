@@ -84,6 +84,8 @@
             let filler = (1...40).map { "<p>Parágrafo de enchimento número \($0), só para a página ter rolagem.</p>" }
                 .joined()
             switch path {
+            case "/grifo":
+                return page("Caderno", "<article><p>A trilha <b>começa</b> na portaria do parque.</p><p>Leve um casaco.</p></article>")
             case "/links":
                 return page("Indicações", "<p><a href=\"/mudou\">O guia do parque</a></p><p><a href=\"/nunca\">Outro lugar</a></p>")
             case "/longa":

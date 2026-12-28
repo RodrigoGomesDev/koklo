@@ -116,7 +116,11 @@ private struct SurfaceView: View {
         .overlay(alignment: .bottom) {
             // One at a time: what was just said goes first.
             if model.notice == nil, model.peek == nil, let page = model.activePage {
-                if page.news != nil {
+                if page.writing {
+                    NoteEditor(page: page).padding(.bottom, 18)
+                } else if page.note != nil, !page.noteDismissed {
+                    NotePill(page: page).padding(.bottom, 18)
+                } else if page.news != nil {
                     NewsPill(page: page).padding(.bottom, 18)
                 } else if page.resume != nil {
                     ResumePill(page: page).padding(.bottom, 18)
@@ -200,6 +204,7 @@ private struct SurfaceView: View {
             case .downloads: DownloadsPanelView(model: model)
             case .archive: ArchivePanelView(model: model)
             case .weight: WeightPanelView(model: model)
+            case .notes: NotesPanelView(model: model)
             }
         }
         if floating {

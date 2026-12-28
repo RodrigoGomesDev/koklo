@@ -33,6 +33,9 @@ The name comes from the Greek *kokhlos*, a spiral shell. The interface is in Por
 - **Already read:** a link that leads to a page you read carries a small blue dot, which the site cannot see.
 - **Where you stopped:** back on a long page left in the middle, one button takes you to that point.
 - **Searched before:** type a search you made before and it shows what you opened from it that time.
+- **Highlights and notes:** mark a passage and it is still marked when you come back; leave a note on a page
+  and it greets you there. Both are listed in "Anotações", with everything copied as Markdown in one click. A
+  passage can also be copied with its source, as a link that opens at it.
 - **Into the shell:** `⇧⌘E` puts everything behind a clock and stops every sound and video. Again brings it back.
 - **Weight:** how much memory each tab takes, with a button to put it to sleep. Set a limit (1, 2 or 4 GB) and
   the tabs left alone longest go to sleep to stay under it.
@@ -76,6 +79,8 @@ Web searches go to the engine you chose, as in any browser.
 | `option` click | peek at a link |
 | `⇧⌘E` | into the shell and back |
 | `⌥⌘4` | weight |
+| `⇧⌘H` `⇧⌘B` `⇧⌘C` | highlight, note on the page, copy with the source |
+| `⌥⌘5` | highlights and notes |
 | `⌘,` `⇧⌘,` | settings, themes |
 | `⇧⌘P` `⇧⌘K` | pin the tab, clear today's tabs |
 | `⌃1` to `⌃9`, `⌥⌘←` `⌥⌘→` | change space |

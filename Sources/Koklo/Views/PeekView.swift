@@ -96,6 +96,49 @@ struct ResumePill: View {
     }
 }
 
+/// The note left on this page, there again when you come back.
+struct NotePill: View {
+    let page: TabPage
+
+    var body: some View {
+        if let note = page.note {
+            HStack(spacing: 10) {
+                Image(systemName: "note.text").accessibilityHidden(true)
+                Text(note.note).font(Tipo.abaAtiva.font).lineLimit(2).frame(maxWidth: 420, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
+                CapsuleButton(title: "Editar", height: 28) { page.writing = true }
+                RoundButton(symbol: "xmark", label: "Esconder o bilhete", side: 26, pointSize: 10) {
+                    page.noteDismissed = true
+                }
+            }
+            .modifier(PillShape())
+        }
+    }
+}
+
+/// Writing the note. Return keeps it, Escape does not; keeping it empty takes it away.
+struct NoteEditor: View {
+    let page: TabPage
+    @Local private var text: String?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "note.text").accessibilityHidden(true)
+            CommandField(
+                text: text ?? page.note?.note ?? "", size: Tipo.abaAtiva.size, label: "Bilhete nesta página",
+                change: { text = $0 },
+                submit: { _ in page.keepNote(text ?? page.note?.note ?? "") },
+                cancel: { page.writing = false },
+                ended: {}
+            )
+            .frame(width: 320)
+            CapsuleButton(title: "Guardar", height: 28) { page.keepNote(text ?? page.note?.note ?? "") }
+            RoundButton(symbol: "xmark", label: "Desistir", side: 26, pointSize: 10) { page.writing = false }
+        }
+        .modifier(PillShape())
+    }
+}
+
 private struct PillShape: ViewModifier {
     func body(content: Content) -> some View {
         content

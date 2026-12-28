@@ -336,6 +336,19 @@
             _ = try? await read.web.evaluateJavaScript("document.querySelector('p a').href = '\(travessia)'; 1")
             await read.markRead()
             await shot("ja-li", window)
+            let passage = "O trecho entre o Açu e o Sino é o mais exigente"
+            try? browser.store.mark(passage, on: read.web.url!, title: "Serra dos Órgãos")
+            try? browser.store.leaveNote("Ver o agendamento antes de maio", on: read.web.url!, title: "Serra dos Órgãos")
+            read.loadAnnotations()
+            await read.paintMarks()
+            browser.changed()
+            tabs.toggle(.notes)
+            await Snapshot.pause(900)
+            await shot("anotacoes", window)
+            tabs.toggle(.notes)
+            for item in browser.store.annotations() { try? browser.store.removeAnnotation(item.id) }
+            read.loadAnnotations()
+            await read.paintMarks()
         }
 
         /// The little window that opens over the sidebar, pictured by itself.
